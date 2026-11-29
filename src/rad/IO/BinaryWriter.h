@@ -31,6 +31,8 @@ public:
 
     // The source may overlap the destination.
     [[nodiscard]] Result<void> WriteBytes(Span<const std::byte> bytes) noexcept;
+    // Writes count zero bytes at the cursor. A count of zero is a no-op.
+    [[nodiscard]] Result<void> WriteZeros(std::size_t count) noexcept;
 
     [[nodiscard]] Result<void> WriteU8(std::uint8_t value) noexcept;
     [[nodiscard]] Result<void> WriteU16LE(std::uint16_t value) noexcept;

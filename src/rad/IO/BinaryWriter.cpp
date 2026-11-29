@@ -21,6 +21,20 @@ Result<void> BinaryWriter::WriteBytes(Span<const std::byte> bytes) noexcept
     return Success();
 }
 
+Result<void> BinaryWriter::WriteZeros(std::size_t count) noexcept
+{
+    if (count > Remaining())
+    {
+        return Failure(std::errc::no_buffer_space);
+    }
+    if (count != 0)
+    {
+        std::memset(m_bytes.data() + m_position, 0, count);
+        m_position += count;
+    }
+    return Success();
+}
+
 template <typename T, std::endian Order>
 Result<void> BinaryWriter::WriteInteger(T value) noexcept
 {

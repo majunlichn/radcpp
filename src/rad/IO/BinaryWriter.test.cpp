@@ -95,3 +95,46 @@ TEST(BinaryWriter, WritesBytesWithoutPartialChanges)
         EXPECT_EQ(writer.Position(), 0u);
     }
 }
+
+TEST(BinaryWriter, WritesZeroPadding)
+{
+    // Padding clears only the requested bytes between consecutive fields.
+    {
+        std::array<std::uint8_t, 6> bytes{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+        rad::BinaryWriter writer(std::as_writable_bytes(std::span{bytes}));
+        ASSERT_TRUE(writer.WriteU8(0x12));
+        ASSERT_TRUE(writer.WriteZeros(3));
+        EXPECT_EQ(writer.WrittenBytes().size(), 4u);
+        const std::array<std::uint8_t, 6> padded{0x12, 0, 0, 0, 0xFF, 0xFF};
+        EXPECT_EQ(bytes, padded);
+
+        ASSERT_TRUE(writer.WriteU16LE(0x3456));
+        const std::array<std::uint8_t, 6> expected{0x12, 0, 0, 0, 0x56, 0x34};
+        EXPECT_EQ(bytes, expected);
+    }
+
+    // An oversized request leaves the buffer intact so exact-fit padding can be retried.
+    {
+        std::array<std::uint8_t, 3> bytes{1, 2, 3};
+        rad::BinaryWriter writer(std::as_writable_bytes(std::span{bytes}));
+        ASSERT_TRUE(writer.WriteU8(9));
+        const auto before = bytes;
+        const auto result = writer.WriteZeros(std::numeric_limits<std::size_t>::max());
+        ASSERT_FALSE(result);
+        EXPECT_EQ(result.error(), std::errc::no_buffer_space);
+        EXPECT_EQ(bytes, before);
+        EXPECT_EQ(writer.Position(), 1u);
+
+        ASSERT_TRUE(writer.WriteZeros(2));
+        const std::array<std::uint8_t, 3> expected{9, 0, 0};
+        EXPECT_EQ(bytes, expected);
+        EXPECT_EQ(writer.Remaining(), 0u);
+    }
+
+    // Zero padding needs no backing storage when the count is zero.
+    {
+        rad::BinaryWriter writer(std::span<std::byte>{});
+        EXPECT_TRUE(writer.WriteZeros(0));
+        EXPECT_TRUE(writer.WrittenBytes().empty());
+    }
+}

@@ -10,40 +10,23 @@ A simple, practical C++20 foundational static library, exposed as the CMake targ
 
 ## Features
 
-- **Application**
-  - Startup initialization, including UTF-8 arguments, logging, and default error handlers.
-
-- **Container**
-  - `SmallVector` for small sequences.
-
-- **Core**
-  - Strings, Unicode, formatting, and Base64.
-  - Hashing, CRCs, random values, numeric utilities, and reduced-precision types.
-  - Reference counting, allocation, and memory tracking.
-
-- **Diagnostics**
-  - Exceptions with source locations and captured stack traces.
-
-- **IO** (stream I/O and data formats; may depend on System)
-  - Binary and text file I/O, with configurable open modes and atomic whole-file replacement.
-  - `BinaryReader` and `BinaryWriter` for byte slices and fixed-width integers over caller-owned
-    buffers, with explicit byte order and no partial operations on buffer exhaustion.
-  - Exclusive creation of temporary files.
+- **Application:** UTF-8 command-line arguments, logging setup, and default error handling.
+- **Container:** `SmallVector` for small sequences.
+- **Core:** Strings, Unicode, formatting, Base64, hashing, checksums, random numbers, numeric
+  utilities, reduced-precision types, and memory management and tracking.
+- **Diagnostics:** Exceptions with source locations and stack traces.
+- **IO:**
+  - Binary and text file I/O, atomic file replacement, and temporary files.
+  - `BinaryReader` and `BinaryWriter` for in-memory binary data with explicit byte order.
   - JSON parsing and formatting.
   - JSON Schema compilation and validation (Draft 7, 2019-09, and 2020-12 subsets).
   - Image loading, encoding, conversion, and resizing.
   - Logging.
-
-- **Math**
-  - Vectors, matrices, quaternions, and geometry helpers.
-  - 3D transforms and projections.
-
-- **System** (cross-platform OS and filesystem services; independent of IO)
-  - File metadata queries, copying, renaming, and removal.
-  - RAII temporary directories and automatic cleanup of registered files.
-  - Shell-style path globbing with recursive `**`.
-  - Process output capture and thread utilities.
-  - Time, stopwatches, deadlines, and CPU feature detection.
+- **Math:** Vectors, matrices, quaternions, geometry, and 3D transforms and projections.
+- **System:**
+  - Cross-platform file operations, temporary resource cleanup, and recursive path globbing.
+  - Process output capture, thread utilities, and CPU feature detection.
+  - Clocks, stopwatches, and deadlines.
 
 ## Build and test
 
