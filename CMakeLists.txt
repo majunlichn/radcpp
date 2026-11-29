@@ -101,6 +101,10 @@ set(RAD_SOURCES
     src/rad/Diagnostics/Exception.cpp
     src/rad/Diagnostics/StackTrace.h
     src/rad/Diagnostics/StackTrace.cpp
+    src/rad/IO/BinaryReader.h
+    src/rad/IO/BinaryReader.cpp
+    src/rad/IO/BinaryWriter.h
+    src/rad/IO/BinaryWriter.cpp
     src/rad/IO/File.h
     src/rad/IO/File.cpp
     src/rad/IO/Image.h
@@ -166,6 +170,8 @@ set(RAD_TEST_SOURCES
     src/rad/Core/Unicode.test.cpp
     src/rad/Diagnostics/Exception.test.cpp
     src/rad/Diagnostics/StackTrace.test.cpp
+    src/rad/IO/BinaryReader.test.cpp
+    src/rad/IO/BinaryWriter.test.cpp
     src/rad/IO/File.test.cpp
     src/rad/IO/Image.test.cpp
     src/rad/IO/Json.test.cpp

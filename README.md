@@ -26,6 +26,8 @@ A simple, practical C++20 foundational static library, exposed as the CMake targ
 
 - **IO** (stream I/O and data formats; may depend on System)
   - Binary and text file I/O, with configurable open modes and atomic whole-file replacement.
+  - `BinaryReader` and `BinaryWriter` for byte slices and fixed-width integers over caller-owned
+    buffers, with explicit byte order and no partial operations on buffer exhaustion.
   - Exclusive creation of temporary files.
   - JSON parsing and formatting.
   - JSON Schema compilation and validation (Draft 7, 2019-09, and 2020-12 subsets).
