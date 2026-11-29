@@ -25,6 +25,7 @@ A simple, practical C++20 foundational static library, exposed as the CMake targ
 - **Math:** Vectors, matrices, quaternions, geometry, and 3D transforms and projections.
 - **System:**
   - Cross-platform file operations, temporary resource cleanup, and recursive path globbing.
+  - User configuration, data, and cache directory discovery.
   - Process output capture, thread utilities, and CPU feature detection.
   - Clocks, stopwatches, and deadlines.
 

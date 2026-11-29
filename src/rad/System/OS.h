@@ -1,6 +1,7 @@
 #pragma once
 
 #include <rad/Core/Platform.h>
+#include <rad/Core/Result.h>
 #include <rad/System/FileSystem.h>
 
 #include <chrono>
@@ -18,6 +19,21 @@
 #ifdef environ
 #undef environ
 #endif
+
+namespace rad
+{
+
+// Return absolute roots for the current user's configuration, data, and cache files.
+// The caller chooses any application subdirectory. These queries do not create or check
+// for the existence of the directories.
+// Windows uses Roaming AppData for configuration and Local AppData for data and cache.
+// Linux uses XDG base directories; macOS uses Library/Application Support and Library/Caches.
+// Other platforms return std::errc::operation_not_supported.
+[[nodiscard]] Result<FilePath> UserConfigDirectory();
+[[nodiscard]] Result<FilePath> UserDataDirectory();
+[[nodiscard]] Result<FilePath> UserCacheDirectory();
+
+} // namespace rad
 
 namespace rad::os
 {

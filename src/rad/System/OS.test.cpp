@@ -7,9 +7,15 @@
 
 #include <algorithm>
 #include <fstream>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <system_error>
+
+#if defined(RAD_OS_WINDOWS)
+#include <windows.h>
+#include <shlobj.h>
+#endif
 
 TEST(OS, ProcessAndPathQueries)
 {
@@ -37,6 +43,81 @@ TEST(OS, ProcessAndPathQueries)
     EXPECT_TRUE(rad::os::path::ismount(rad::os::getcwd().root_path()));
 #endif
 }
+
+#if defined(RAD_OS_WINDOWS) || defined(RAD_OS_LINUX) || defined(RAD_OS_MACOS)
+TEST(OS, UserDirectories)
+{
+#if defined(RAD_OS_WINDOWS)
+    // The configuration root follows the roaming profile; data and cache use the local profile.
+    {
+        const auto expectFolder = [](const rad::FilePath& actual, REFKNOWNFOLDERID folder)
+        {
+            PWSTR path = nullptr;
+            const auto status = SHGetKnownFolderPath(folder, KF_FLAG_DONT_VERIFY, nullptr, &path);
+            const std::unique_ptr<wchar_t, decltype(&CoTaskMemFree)> expected(path, CoTaskMemFree);
+            ASSERT_TRUE(SUCCEEDED(status));
+            EXPECT_EQ(actual, rad::FilePath(expected.get()));
+        };
+        const auto configDirectory = rad::UserConfigDirectory();
+        ASSERT_TRUE(configDirectory) << configDirectory.error().message();
+        expectFolder(configDirectory.value(), FOLDERID_RoamingAppData);
+        const auto dataDirectory = rad::UserDataDirectory();
+        ASSERT_TRUE(dataDirectory) << dataDirectory.error().message();
+        expectFolder(dataDirectory.value(), FOLDERID_LocalAppData);
+        const auto cacheDirectory = rad::UserCacheDirectory();
+        ASSERT_TRUE(cacheDirectory) << cacheDirectory.error().message();
+        EXPECT_EQ(cacheDirectory.value(), dataDirectory.value());
+    }
+#else
+    const rad::FilePath home(rad::os::getenv("HOME").value_or(""));
+    const auto expectDirectory = [](const rad::Result<rad::FilePath>& result,
+                                    const rad::FilePath& expected)
+    {
+        ASSERT_TRUE(result) << result.error().message();
+        EXPECT_EQ(result.value(), expected);
+    };
+
+#if defined(RAD_OS_LINUX)
+    // Check the configured XDG roots or their HOME-based defaults.
+    {
+        bool checkedAnyDirectory = false;
+        const auto checkXdgDirectory = [&](auto query, const char* key, const char* fallback)
+        {
+            const rad::FilePath configuredDirectory(rad::os::getenv(key).value_or(""));
+            const bool hasOverride = configuredDirectory.is_absolute();
+            if (!hasOverride && !home.is_absolute())
+            {
+                return;
+            }
+
+            SCOPED_TRACE(key);
+            checkedAnyDirectory = true;
+            expectDirectory(query(), hasOverride ? configuredDirectory : home / fallback);
+        };
+        checkXdgDirectory(rad::UserConfigDirectory, "XDG_CONFIG_HOME", ".config");
+        checkXdgDirectory(rad::UserDataDirectory, "XDG_DATA_HOME", ".local/share");
+        checkXdgDirectory(rad::UserCacheDirectory, "XDG_CACHE_HOME", ".cache");
+        if (!checkedAnyDirectory)
+        {
+            GTEST_SKIP() << "No absolute HOME or XDG directory is configured";
+        }
+    }
+#else
+    if (!home.is_absolute())
+    {
+        GTEST_SKIP() << "An absolute HOME is required to check user directory defaults";
+    }
+
+    // Configuration and data share Application Support; caches have their own root.
+    {
+        expectDirectory(rad::UserConfigDirectory(), home / "Library/Application Support");
+        expectDirectory(rad::UserDataDirectory(), home / "Library/Application Support");
+        expectDirectory(rad::UserCacheDirectory(), home / "Library/Caches");
+    }
+#endif
+#endif
+}
+#endif
 
 TEST(FileSystem, LastWriteTime)
 {

@@ -323,7 +323,7 @@ if(DEFINED RAD_ENABLE_MEMORY_TRACKING)
 endif()
 
 if(WIN32)
-    target_link_libraries(rad PRIVATE bcrypt advapi32 pathcch)
+    target_link_libraries(rad PRIVATE bcrypt advapi32 pathcch shell32 ole32 uuid)
     target_compile_definitions(rad
         PUBLIC NOMINMAX=1
         PUBLIC WIN32_LEAN_AND_MEAN=1

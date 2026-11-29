@@ -1,5 +1,7 @@
 #pragma once
 
+#include <rad/Core/FilePath.h>
+#include <rad/Core/Result.h>
 #include <rad/IO/Logging.h>
 
 #include <memory>
@@ -20,6 +22,11 @@ public:
     // Arguments are UTF-8 encoded and remain valid for the process lifetime.
     [[nodiscard]] const std::vector<std::string>& Arguments() const noexcept;
     [[nodiscard]] spdlog::logger* GetLogger() const noexcept;
+
+    // Directory roots for the current user, available without Init(). No directories are created.
+    [[nodiscard]] static Result<FilePath> UserConfigDirectory();
+    [[nodiscard]] static Result<FilePath> UserDataDirectory();
+    [[nodiscard]] static Result<FilePath> UserCacheDirectory();
 
     void InstallDefaultSignalHandlers();
     void InstallDefaultTerminateHandler() noexcept;

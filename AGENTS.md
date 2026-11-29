@@ -23,6 +23,7 @@ See [README.md](README.md) for project goals and features.
   Preserve include order; do not sort includes.
 - Use PascalCase types/functions, `m_` members, `#pragma once`, `[[nodiscard]]` on non-void
   returners, and closing namespace/class comments.
+- Name variables for what they represent. Avoid shortening names if it obscures their meaning.
 - Keep compiler flags and platform defines centralized in [CMakeLists.txt](CMakeLists.txt) and
   [radCompileOptions.cmake](cmake/radCompileOptions.cmake); do not add per-file workarounds.
 
@@ -40,10 +41,17 @@ See [README.md](README.md) for project goals and features.
 - Use `TEST(Suite, Name)`: `Suite` names the tested type/unit (usually file stem, not module);
   `Name` describes behavior without repeating the suite, e.g. `Base64.Encode`. Use PascalCase
   without underscores or redundant `Test`/`Tests` suffixes.
-- Prefer extending existing suites and `TEST` cases over creating new ones for the same topic.
+- Test meaningful behavior, such as a failure leaving state unchanged. Skip trivial forwarding
+  and assertions that merely repeat the implementation.
+- Group tests by behavior. Merge overlapping cases; split or regroup cases that cover distinct
+  behaviors when it makes failures easier to diagnose.
 - Within a `TEST`, use brace-delimited blocks to group related scenarios, with a short comment
   explaining each group's intent.
 - Keep `Suite.Name` unique across the executable; use distinct suites for independent types
   and for private implementation tests.
 - Reuse [TestMain.cpp](src/rad/TestMain.cpp) for `main` and `rad::Application` initialization;
   do not add another entry point.
+
+## Commit messages
+
+- List the main changes in the commit message body as an unordered list (`-` bullets).

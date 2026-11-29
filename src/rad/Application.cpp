@@ -237,6 +237,21 @@ spdlog::logger* Application::GetLogger() const noexcept
     return m_logger.get();
 }
 
+Result<FilePath> Application::UserConfigDirectory()
+{
+    return rad::UserConfigDirectory();
+}
+
+Result<FilePath> Application::UserDataDirectory()
+{
+    return rad::UserDataDirectory();
+}
+
+Result<FilePath> Application::UserCacheDirectory()
+{
+    return rad::UserCacheDirectory();
+}
+
 void Application::InitLogging()
 {
     if (m_logger)

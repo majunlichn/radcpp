@@ -19,6 +19,7 @@
 #include <bcrypt.h>
 #include <io.h>
 #include <lmcons.h>
+#include <shlobj.h>
 #include <sys/stat.h>
 #include <sys/utime.h>
 #include <tlhelp32.h>
@@ -36,6 +37,99 @@
 
 extern char** environ;
 #endif
+
+namespace rad
+{
+namespace
+{
+
+#if defined(RAD_OS_WINDOWS)
+[[nodiscard]] Result<FilePath> UserKnownFolder(REFKNOWNFOLDERID folder)
+{
+    PWSTR path = nullptr;
+    const HRESULT status = SHGetKnownFolderPath(folder, KF_FLAG_DONT_VERIFY, nullptr, &path);
+    const std::unique_ptr<wchar_t, decltype(&CoTaskMemFree)> ownedPath(path, CoTaskMemFree);
+    if (FAILED(status))
+    {
+        const auto code = HRESULT_FACILITY(status) == FACILITY_WIN32 ? HRESULT_CODE(status) : status;
+        return Failure(std::error_code(static_cast<int>(code), std::system_category()));
+    }
+    return Success(FilePath(ownedPath.get()));
+}
+#elif defined(RAD_OS_LINUX) || defined(RAD_OS_MACOS)
+[[nodiscard]] Result<FilePath> HomeSubdirectory(const char* subdirectory)
+{
+    const auto home = os::getenv("HOME");
+    if (!home || home->empty())
+    {
+        return Failure(std::errc::no_such_file_or_directory);
+    }
+    const FilePath path(*home);
+    if (!path.is_absolute())
+    {
+        return Failure(std::errc::invalid_argument);
+    }
+    return Success(path / subdirectory);
+}
+
+#if defined(RAD_OS_LINUX)
+[[nodiscard]] Result<FilePath> UserXdgDirectory(const char* key, const char* fallback)
+{
+    if (const auto value = os::getenv(key))
+    {
+        FilePath path(*value);
+        if (path.is_absolute())
+        {
+            return Success(std::move(path));
+        }
+    }
+    return HomeSubdirectory(fallback);
+}
+#endif
+#endif
+
+} // namespace
+
+Result<FilePath> UserConfigDirectory()
+{
+#if defined(RAD_OS_WINDOWS)
+    return UserKnownFolder(FOLDERID_RoamingAppData);
+#elif defined(RAD_OS_LINUX)
+    return UserXdgDirectory("XDG_CONFIG_HOME", ".config");
+#elif defined(RAD_OS_MACOS)
+    return HomeSubdirectory("Library/Application Support");
+#else
+    return Failure(std::errc::operation_not_supported);
+#endif
+}
+
+Result<FilePath> UserDataDirectory()
+{
+#if defined(RAD_OS_WINDOWS)
+    return UserKnownFolder(FOLDERID_LocalAppData);
+#elif defined(RAD_OS_LINUX)
+    return UserXdgDirectory("XDG_DATA_HOME", ".local/share");
+#elif defined(RAD_OS_MACOS)
+    return HomeSubdirectory("Library/Application Support");
+#else
+    return Failure(std::errc::operation_not_supported);
+#endif
+}
+
+Result<FilePath> UserCacheDirectory()
+{
+#if defined(RAD_OS_WINDOWS)
+    return UserKnownFolder(FOLDERID_LocalAppData);
+#elif defined(RAD_OS_LINUX)
+    return UserXdgDirectory("XDG_CACHE_HOME", ".cache");
+#elif defined(RAD_OS_MACOS)
+    return HomeSubdirectory("Library/Caches");
+#else
+    return Failure(std::errc::operation_not_supported);
+#endif
+}
+
+} // namespace rad
 
 namespace rad::os
 {
