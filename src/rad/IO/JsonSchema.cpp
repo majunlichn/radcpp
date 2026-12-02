@@ -979,7 +979,7 @@ private:
         };
         for (const std::string_view keyword : keywords)
         {
-            if ((keyword == "dependencies") != (m_dialect == JsonSchemaDialect::Draft7))
+            if (keyword != "dependencies" && m_dialect == JsonSchemaDialect::Draft7)
             {
                 continue;
             }
@@ -2060,7 +2060,7 @@ private:
             {
                 return;
             }
-            if ((keyword == "dependencies") != (m_dialect == JsonSchemaDialect::Draft7))
+            if (keyword != "dependencies" && m_dialect == JsonSchemaDialect::Draft7)
             {
                 continue;
             }

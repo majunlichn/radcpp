@@ -1440,6 +1440,93 @@ TEST(JsonSchema, UnevaluatedItemsDiagnostics)
     EXPECT_TRUE(olderDraft.value().Validate(rad::JsonArray{1, "ignored"}));
 }
 
+TEST(JsonSchema, DependenciesCompatibility)
+{
+    for (const auto dialect : {rad::JsonSchemaDialect::Draft2019_09,
+                               rad::JsonSchemaDialect::Draft2020_12})
+    {
+        SCOPED_TRACE(static_cast<int>(dialect));
+
+        // A schema dependency contributes evaluated properties only when it applies.
+        {
+            const auto schema = rad::ParseJson(R"json({
+                "dependencies": {
+                    "kind": {"properties": {"kind": true, "size": {"type": "integer"}}}
+                },
+                "unevaluatedProperties": false})json");
+            ASSERT_TRUE(schema);
+            const auto compiled =
+                rad::JsonSchema::Compile(MakeJsonDocument(schema.value()), {.dialect = dialect});
+            ASSERT_TRUE(compiled) << compiled.error().message;
+            EXPECT_TRUE(compiled.value().Validate(rad::JsonObject{{"kind", 1}, {"size", 2}}));
+
+            const auto unevaluated = compiled.value().Validate(rad::JsonObject{{"size", 2}});
+            ASSERT_EQ(unevaluated.errors.size(), 1) << FormatValidationErrors(unevaluated);
+            EXPECT_EQ(unevaluated.errors[0].instancePath, "/size");
+            EXPECT_EQ(unevaluated.errors[0].schemaPath, "/unevaluatedProperties");
+
+            const auto mismatched =
+                compiled.value().Validate(rad::JsonObject{{"kind", 1}, {"size", "large"}});
+            ASSERT_FALSE(mismatched.errors.empty());
+            EXPECT_EQ(mismatched.errors[0].instancePath, "/size");
+            EXPECT_EQ(mismatched.errors[0].schemaPath,
+                      "/dependencies/kind/properties/size/type");
+        }
+
+        // Malformed declarations are rejected rather than ignored as an unknown keyword.
+        {
+            struct Case
+            {
+                std::string_view schema;
+                std::string_view path;
+                std::string_view message;
+            };
+            constexpr Case cases[] = {
+                {R"json({"dependencies": 1})json", "/dependencies",
+                 "dependencies must be an object"},
+                {R"json({"dependencies": {"a": 1}})json", "/dependencies/a",
+                 "schema must be an object or boolean"},
+                {R"json({"dependencies": {"a": ["b", 1]}})json", "/dependencies/a/1",
+                 "dependent property name must be a string"},
+            };
+            for (const auto& testCase : cases)
+            {
+                SCOPED_TRACE(testCase.schema);
+                const auto schema = rad::ParseJson(testCase.schema);
+                ASSERT_TRUE(schema);
+                const auto compiled = rad::JsonSchema::Compile(MakeJsonDocument(schema.value()),
+                                                               {.dialect = dialect});
+                ASSERT_FALSE(compiled);
+                EXPECT_EQ(compiled.error().code, rad::JsonSchemaCompileErrorCode::InvalidSchema);
+                EXPECT_EQ(compiled.error().schemaPath, testCase.path);
+                EXPECT_EQ(compiled.error().message, testCase.message);
+            }
+        }
+
+        // A dialect without the applicator vocabulary does not apply dependencies.
+        {
+            const std::string base = dialect == rad::JsonSchemaDialect::Draft2019_09
+                                         ? "https://json-schema.org/draft/2019-09/"
+                                         : "https://json-schema.org/draft/2020-12/";
+            rad::JsonSchemaCompileOptions options{.dialect = dialect};
+            options.documents = {
+                MakeJsonDocument(
+                    rad::JsonObject{{"$schema", base + "schema"},
+                                    {"$vocabulary",
+                                     rad::JsonObject{{base + "vocab/core", true}}}},
+                    "https://example.com/core-meta"),
+            };
+            const auto compiled = rad::JsonSchema::Compile(
+                MakeJsonDocument(rad::JsonObject{
+                    {"$schema", "https://example.com/core-meta"},
+                    {"dependencies", rad::JsonObject{{"a", rad::JsonArray{"b"}}}}}),
+                options);
+            ASSERT_TRUE(compiled) << compiled.error().message;
+            EXPECT_TRUE(compiled.value().Validate(rad::JsonObject{{"a", 1}}));
+        }
+    }
+}
+
 TEST(JsonSchema, AdditionalPropertiesEvaluationDepth)
 {
     const rad::JsonValue instance = rad::JsonObject{{"x/~", 1}};

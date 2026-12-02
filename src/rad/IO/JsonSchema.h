@@ -172,9 +172,10 @@ struct JsonSchemaCompileOptions
 // - All drafts: boolean schemas; $ref, $id, and JSON Pointers; type, enum, const;
 //   numeric bounds and multipleOf; min/max string, array, and object sizes; pattern;
 //   required, properties, patternProperties, propertyNames, additionalProperties;
-//   single-schema items, uniqueItems, contains; allOf, anyOf, oneOf, not, and if/then/else.
-// - Draft 7: dependencies (property-name arrays and schemas), definitions structure checking,
-//   and plain-name fragments in $id.
+//   single-schema items, uniqueItems, contains; allOf, anyOf, oneOf, not, and if/then/else;
+//   dependencies (property-name arrays and schemas). Draft 2019-09 and 2020-12 keep
+//   dependencies for compatibility, enabled with the applicator vocabulary.
+// - Draft 7: definitions structure checking and plain-name fragments in $id.
 // - Draft 7 and 2019-09: tuple-form items and additionalItems.
 // - Draft 2019-09 and 2020-12: dependentRequired, dependentSchemas, minContains, maxContains,
 //   unevaluatedProperties, unevaluatedItems, $anchor, $defs structure checking, and $vocabulary.

@@ -19,7 +19,7 @@ constexpr JsonSchemaKeyword ChildKeywords[] = {
     {"patternProperties", Vocabulary::Applicator, {Shape::Map, Shape::Map, Shape::Map}},
     {"dependencies",
      Vocabulary::Applicator,
-     {Shape::Dependencies, Shape::Unsupported, Shape::Unsupported}},
+     {Shape::Dependencies, Shape::Dependencies, Shape::Dependencies}},
     {"dependentSchemas", Vocabulary::Applicator, {Shape::Unsupported, Shape::Map, Shape::Map}},
     {"additionalProperties", Vocabulary::Applicator, {Shape::Schema, Shape::Schema, Shape::Schema}},
     {"propertyNames", Vocabulary::Applicator, {Shape::Schema, Shape::Schema, Shape::Schema}},

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <format>
+#include <iterator>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -54,14 +55,30 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
         {rad::JsonSchemaDialect::Draft2020_12, "draft2020-12"},
     };
 
+    // Optional files that need features outside the supported subset. Other optional files
+    // run in full, so new upstream files are covered without being listed here.
+    constexpr std::string_view unsupportedOptionalFiles[] = {
+        // Draft 7 contentMediaType and contentEncoding are annotations, not assertions.
+        "content.json",
+        // Mixed base drafts are rejected during compilation.
+        "cross-draft.json",
+        // format is an annotation; the format-assertion vocabulary is unsupported.
+        "format-assertion.json",
+    };
+
     for (const auto& suite : suites)
     {
         compileOptions.dialect = suite.dialect;
         const auto testsDirectory = suiteRoot / "tests" / suite.directory;
         ASSERT_TRUE(std::filesystem::is_directory(testsDirectory))
             << "Required JSON Schema draft directory not found: " << testsDirectory.string();
+        const auto optionalDirectory = testsDirectory / "optional";
+        ASSERT_TRUE(std::filesystem::is_directory(optionalDirectory))
+            << "Required JSON Schema optional directory not found: "
+            << optionalDirectory.string();
         std::size_t suiteExecutedCases = 0;
         std::size_t suiteReferenceCases = 0;
+        std::size_t suiteOptionalCases = 0;
         std::size_t failedCompileGroups = 0;
 
         std::vector<std::filesystem::path> files;
@@ -72,13 +89,14 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
                 files.push_back(entry.path());
             }
         }
-        for (const auto* name : {"ecmascript-regex.json", "non-bmp-regex.json",
-                                 "float-overflow.json"})
+        // optional/format/ is not visited: format does not assert instance validity.
+        for (const auto& entry : std::filesystem::directory_iterator(optionalDirectory))
         {
-            const auto file = testsDirectory / "optional" / name;
-            if (std::filesystem::is_regular_file(file))
+            if (entry.is_regular_file() && entry.path().extension() == ".json" &&
+                std::find(std::begin(unsupportedOptionalFiles), std::end(unsupportedOptionalFiles),
+                          entry.path().filename().string()) == std::end(unsupportedOptionalFiles))
             {
-                files.push_back(file);
+                files.push_back(entry.path());
             }
         }
         std::sort(files.begin(), files.end());
@@ -87,6 +105,7 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
         {
             SCOPED_TRACE(file.string());
             const bool referenceFile = file.filename() == "ref.json";
+            const bool optionalFile = file.parent_path() == optionalDirectory;
             const auto text = rad::File::ReadAllText(file);
             if (!text)
             {
@@ -132,6 +151,10 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
                     {
                         ++suiteReferenceCases;
                     }
+                    if (optionalFile)
+                    {
+                        ++suiteOptionalCases;
+                    }
                     EXPECT_EQ(static_cast<bool>(result), expected)
                         << std::format("data: {}\n{}",
                                        rad::PrettyJson(test.at("data")),
@@ -154,10 +177,11 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
         }
         EXPECT_GT(suiteExecutedCases, 0) << testsDirectory.string();
         EXPECT_GT(suiteReferenceCases, 0) << testsDirectory.string() << "\\ref.json";
+        EXPECT_GT(suiteOptionalCases, 0) << optionalDirectory.string();
         std::cout << std::format(
-            "[ SCHEMA   ] {:<12} {:>4} cases, {:>2} reference, "
+            "[ SCHEMA   ] {:<12} {:>4} cases, {:>2} reference, {:>3} optional, "
             "{} unexpected compile failures\n",
-            suite.directory, suiteExecutedCases, suiteReferenceCases,
+            suite.directory, suiteExecutedCases, suiteReferenceCases, suiteOptionalCases,
             failedCompileGroups);
     }
 }
