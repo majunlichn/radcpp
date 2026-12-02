@@ -755,20 +755,25 @@ private:
 
 } // namespace
 
+void AppendPathToken(std::string& path, std::string_view token)
+{
+    path += '/';
+    for (auto escape = token.find_first_of("~/"); escape != std::string_view::npos;
+         escape = token.find_first_of("~/"))
+    {
+        path.append(token.substr(0, escape));
+        path.append(token[escape] == '~' ? "~0" : "~1", 2);
+        token.remove_prefix(escape + 1);
+    }
+    path.append(token);
+}
+
 std::string ChildPath(std::string_view path, std::string_view token)
 {
     std::string child;
     child.reserve(path.size() + 1 + token.size());
     child.append(path);
-    child += '/';
-    for (auto escape = token.find_first_of("~/"); escape != std::string_view::npos;
-         escape = token.find_first_of("~/"))
-    {
-        child.append(token.substr(0, escape));
-        child.append(token[escape] == '~' ? "~0" : "~1", 2);
-        token.remove_prefix(escape + 1);
-    }
-    child.append(token);
+    AppendPathToken(child, token);
     return child;
 }
 

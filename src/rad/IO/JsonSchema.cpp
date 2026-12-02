@@ -67,9 +67,14 @@ template <typename OnError>
             for (const auto& frame : frames)
             {
                 const auto index = frame.next - 1;
-                path = frame.value->is_array()
-                           ? ChildPath(path, std::to_string(index))
-                           : ChildPath(path, (frame.value->as_object().begin() + index)->key());
+                if (frame.value->is_array())
+                {
+                    detail::AppendPathToken(path, std::to_string(index));
+                }
+                else
+                {
+                    detail::AppendPathToken(path, (frame.value->as_object().begin() + index)->key());
+                }
             }
             if (!onError(path))
             {

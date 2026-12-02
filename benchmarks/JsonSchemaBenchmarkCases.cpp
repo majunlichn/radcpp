@@ -5,6 +5,7 @@
 #include <utility>
 #include <cstdint>
 #include <format>
+#include <limits>
 
 namespace benchmark
 {
@@ -564,6 +565,25 @@ void AddPair(JsonSchemaBenchmarkCase& testCase, JsonValue valid, JsonValue inval
     return testCase;
 }
 
+[[nodiscard]] JsonSchemaBenchmarkCase MakeNonFinitePath()
+{
+    auto testCase = MakeCase("non_finite_path_256", "{}");
+    const std::string key = std::string(30, 'x') + "/~";
+    const auto nested = [&key](double number)
+    {
+        JsonValue value = number;
+        for (std::size_t depth = 0; depth < 256; ++depth)
+        {
+            JsonObject parent;
+            parent.emplace(key, std::move(value));
+            value = std::move(parent);
+        }
+        return value;
+    };
+    AddPair(testCase, nested(1.0), nested(std::numeric_limits<double>::quiet_NaN()));
+    return testCase;
+}
+
 } // namespace
 
 std::vector<JsonSchemaBenchmarkCase> MakeJsonSchemaBenchmarkCases()
@@ -574,7 +594,7 @@ std::vector<JsonSchemaBenchmarkCase> MakeJsonSchemaBenchmarkCases()
             MakeMetricLabelBatch("metric_label_batch"),
             MakeMetricLabelBatch("metric_label_batch_unevaluated", "unevaluatedProperties"),
             MakeMetricLabelBatch("metric_label_batch_additional", "additionalProperties"),
-            MakeTree(),
+            MakeTree(), MakeNonFinitePath(),
             MakeLongPaths("child_path_long", std::string(64, 'x')),
             MakeLongPaths("child_path_escaped", std::string(31, 'x') + "/~" + std::string(31, 'y')),
             MakeReferenceTarget("reference_target_short_1024", "id"),
