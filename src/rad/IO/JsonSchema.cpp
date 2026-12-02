@@ -262,44 +262,71 @@ using DecimalNumber = detail::JsonSchemaDecimalNumber;
     return IsInteger(value) && AsNumber(value) >= 0;
 }
 
-[[nodiscard]] bool MatchesType(const JsonValue& instance, std::string_view type) noexcept
+using JsonSchemaTypeMask = std::uint8_t;
+
+// Zero for unknown type names.
+[[nodiscard]] constexpr JsonSchemaTypeMask TypeBit(std::string_view type) noexcept
 {
-    if (type == "null")
+    constexpr std::string_view names[] = {"null",   "boolean", "object", "array",
+                                          "number", "integer", "string"};
+    for (std::size_t index = 0; index < std::size(names); ++index)
     {
-        return instance.is_null();
+        if (names[index] == type)
+        {
+            return static_cast<JsonSchemaTypeMask>(1U << index);
+        }
     }
-    if (type == "boolean")
+    return 0;
+}
+
+// The types named by a type keyword. Values that are not known type names add nothing.
+[[nodiscard]] JsonSchemaTypeMask TypeMask(const JsonValue& type) noexcept
+{
+    if (type.is_string())
     {
-        return instance.is_bool();
+        return TypeBit(ToStringView(type.as_string()));
     }
-    if (type == "object")
+    JsonSchemaTypeMask mask = 0;
+    if (type.is_array())
     {
-        return instance.is_object();
+        for (const auto& candidate : type.as_array())
+        {
+            if (candidate.is_string())
+            {
+                mask |= TypeBit(ToStringView(candidate.as_string()));
+            }
+        }
     }
-    if (type == "array")
+    return mask;
+}
+
+// Every type name that the instance satisfies; an integral number is also an integer.
+[[nodiscard]] JsonSchemaTypeMask InstanceTypes(const JsonValue& instance) noexcept
+{
+    constexpr JsonSchemaTypeMask number = TypeBit("number");
+    constexpr auto integer = static_cast<JsonSchemaTypeMask>(number | TypeBit("integer"));
+    if (IsNumber(instance))
     {
-        return instance.is_array();
+        return IsInteger(instance) ? integer : number;
     }
-    if (type == "number")
+    if (instance.is_string())
     {
-        return IsNumber(instance);
+        return TypeBit("string");
     }
-    if (type == "integer")
+    if (instance.is_object())
     {
-        return IsInteger(instance);
+        return TypeBit("object");
     }
-    if (type == "string")
+    if (instance.is_array())
     {
-        return instance.is_string();
+        return TypeBit("array");
     }
-    return false;
+    return instance.is_bool() ? TypeBit("boolean") : TypeBit("null");
 }
 
 [[nodiscard]] bool IsKnownType(std::string_view type) noexcept
 {
-    constexpr std::array types = {"null", "boolean", "object", "array",
-                                  "number", "integer", "string"};
-    return std::find(types.begin(), types.end(), type) != types.end();
+    return TypeBit(type) != 0;
 }
 
 using Keyword = detail::JsonSchemaKeywordName;
@@ -522,9 +549,9 @@ private:
         }
     }
 
-    void CheckPattern(std::string_view pattern, std::string_view schemaPath)
+    void CheckPattern(const JsonValue& owner, std::string_view pattern, std::string_view schemaPath)
     {
-        if (m_patterns.contains(schemaPath))
+        if (m_patterns.contains(&owner))
         {
             return;
         }
@@ -534,7 +561,7 @@ private:
             AddError(schemaPath, expression.error().message);
             return;
         }
-        m_patterns.emplace(std::string(schemaPath), std::move(expression.value()));
+        m_patterns.emplace(&owner, std::move(expression.value()));
     }
 
     void ValidateVocabulary(const JsonSchemaKeywords& schema, std::string_view schemaPath)
@@ -576,6 +603,30 @@ private:
             AddError(schemaPath, "compiled schema vocabulary profile does not exist");
         }
         return indexed;
+    }
+
+    // Kept out of ValidateSchemaDefinition so that its recursive frame stays small.
+    void AddSchemaNode(const JsonValue& schema, const JsonSchemaKeywords& object,
+                       const std::string& schemaPath, detail::JsonSchemaKeywordMask keywordMask)
+    {
+        SchemaNode node{&schemaPath, keywordMask};
+        if (object.contains("$ref"))
+        {
+            node.reference = m_references.Find(ChildPath(schemaPath, "$ref"));
+        }
+        if (m_dialect == JsonSchemaDialect::Draft2019_09 && object.contains("$recursiveRef"))
+        {
+            node.dynamicReference = m_references.Find(ChildPath(schemaPath, "$recursiveRef"));
+        }
+        else if (m_dialect == JsonSchemaDialect::Draft2020_12 && object.contains("$dynamicRef"))
+        {
+            node.dynamicReference = m_references.Find(ChildPath(schemaPath, "$dynamicRef"));
+        }
+        if (const auto* type = object.if_contains("type"))
+        {
+            node.types = TypeMask(*type);
+        }
+        m_schemaNodes.emplace(&schema, node);
     }
 
     void CheckRecursiveRoot(const std::string& resource, std::size_t depth)
@@ -674,8 +725,8 @@ private:
             return;
         }
         const auto keywordMask = EnabledKeywords(schema.as_object(), indexed->second);
-        m_schemaNodes.emplace(&schema, SchemaNode{&indexed->first, keywordMask});
         const JsonSchemaKeywords object(schema.as_object(), keywordMask);
+        AddSchemaNode(schema, object, indexed->first, keywordMask);
         if (const auto* reference = object.if_contains("$ref"))
         {
             const auto target = ResolveReference(*reference, ChildPath(schemaPath, "$ref"));
@@ -874,7 +925,7 @@ private:
             }
             else
             {
-                CheckPattern(ToStringView(pattern->as_string()), patternPath);
+                CheckPattern(*pattern, ToStringView(pattern->as_string()), patternPath);
             }
         }
 
@@ -942,7 +993,7 @@ private:
                 for (const auto& pattern : patterns->as_object())
                 {
                     const auto patternPath = ChildPath(keywordPath, pattern.key());
-                    CheckPattern(pattern.key(), patternPath);
+                    CheckPattern(pattern.value(), pattern.key(), patternPath);
                     ValidateSchemaDefinition(pattern.value(), patternPath, depth + 1);
                 }
             }
@@ -1451,43 +1502,53 @@ private:
         return m_result.status != JsonSchemaValidationStatus::Completed;
     }
 
-    [[nodiscard]] std::optional<ReferenceTarget> ResolveReference(const JsonValue& reference,
-                                                                  const InstanceLocation& instance,
-                                                                  std::string_view schemaPath,
-                                                                  std::string_view keyword = "$ref")
+    // The reference was bound during compilation; only $dynamicRef consults the dynamic scope.
+    [[nodiscard]] std::optional<ReferenceTarget> ResolveReference(
+        const detail::JsonSchemaReferences::Resolution* resolution,
+        const InstanceLocation& instance, const SchemaLocation& location)
     {
-        auto target = ResolveSchemaReference(
-            reference, m_rootSchema, m_references, schemaPath, keyword,
-            [this, keyword](const detail::JsonSchemaReferences::Target& resolution)
-            {
-                const auto* targetPath = &resolution.path;
-                if (keyword == "$dynamicRef" && !resolution.dynamicAnchor.empty())
-                {
-                    for (const auto* resource : m_dynamicScope)
-                    {
-                        const auto* anchors = m_references.DynamicAnchors(*resource);
-                        if (anchors == nullptr)
-                        {
-                            continue;
-                        }
-                        const auto anchor = anchors->find(resolution.dynamicAnchor);
-                        if (anchor != anchors->end())
-                        {
-                            targetPath = &anchor->second;
-                            break;
-                        }
-                    }
-                }
-                return targetPath;
-            });
-        if (!target)
+        const auto missing = [&]() -> std::optional<ReferenceTarget>
         {
-            const auto& error = target.error();
+            AddEvaluationError(JsonSchemaValidationStatus::InternalError, instance, location,
+                               "compiled " + std::string(location.keyword) +
+                                   " target does not exist");
+            return std::nullopt;
+        };
+        if (resolution == nullptr)
+        {
+            return missing();
+        }
+        if (!*resolution)
+        {
+            const auto& error = resolution->error();
             AddEvaluationError(JsonSchemaValidationStatus::InternalError,
                                {instance.Path(), error.schemaUri, error.schemaPath, error.message});
             return std::nullopt;
         }
-        return std::move(target.value());
+        const auto& resolved = resolution->value();
+        if (location.keyword == "$dynamicRef" && !resolved.dynamicAnchor.empty())
+        {
+            for (const auto* resource : m_dynamicScope)
+            {
+                const auto* anchors = m_references.DynamicAnchors(*resource);
+                if (anchors == nullptr)
+                {
+                    continue;
+                }
+                const auto anchor = anchors->find(resolved.dynamicAnchor);
+                if (anchor != anchors->end())
+                {
+                    if (anchor->second == resolved.path)
+                    {
+                        break;
+                    }
+                    const auto* schema = detail::FindJsonSchemaValue(m_rootSchema, anchor->second);
+                    return schema != nullptr ? ReferenceTarget{schema, anchor->second} : missing();
+                }
+            }
+        }
+        return resolved.schema != nullptr ? ReferenceTarget{resolved.schema, resolved.path}
+                                          : missing();
     }
 
     void AddError(const InstanceLocation& instance, const SchemaLocation& schema,
@@ -1544,10 +1605,11 @@ private:
         AddEvaluationError(error.status, instance, schema, error.message);
     }
 
-    [[nodiscard]] const detail::JsonSchemaRegex* FindPattern(const InstanceLocation& instance,
+    [[nodiscard]] const detail::JsonSchemaRegex* FindPattern(const JsonValue& owner,
+                                                             const InstanceLocation& instance,
                                                              const SchemaLocation& schema)
     {
-        const auto* expression = m_references.FindPattern(schema.Path());
+        const auto* expression = m_references.FindPattern(owner);
         if (expression == nullptr)
         {
             AddEvaluationError(JsonSchemaValidationStatus::InternalError, instance, schema,
@@ -1670,10 +1732,10 @@ private:
             }
         }
         const JsonSchemaKeywords object(schema.as_object(), node->keywords, node->path);
-        if (const auto* reference = object.if_contains("$ref"))
+        if (object.contains("$ref"))
         {
             const auto target =
-                ResolveReference(*reference, frame.instance, object.Location("$ref").Path());
+                ResolveReference(node->reference, frame.instance, object.Location("$ref"));
             if (!target)
             {
                 evaluation.valid = false;
@@ -1693,11 +1755,10 @@ private:
         }
         if (m_dialect == JsonSchemaDialect::Draft2019_09)
         {
-            if (const auto* reference = object.if_contains("$recursiveRef"))
+            if (object.contains("$recursiveRef"))
             {
-                auto target =
-                    ResolveReference(*reference, frame.instance,
-                                     object.Location("$recursiveRef").Path(), "$recursiveRef");
+                auto target = ResolveReference(node->dynamicReference, frame.instance,
+                                               object.Location("$recursiveRef"));
                 if (!target)
                 {
                     evaluation.valid = false;
@@ -1730,11 +1791,10 @@ private:
         }
         else if (m_dialect == JsonSchemaDialect::Draft2020_12)
         {
-            if (const auto* reference = object.if_contains("$dynamicRef"))
+            if (object.contains("$dynamicRef"))
             {
-                const auto target =
-                    ResolveReference(*reference, frame.instance,
-                                     object.Location("$dynamicRef").Path(), "$dynamicRef");
+                const auto target = ResolveReference(node->dynamicReference, frame.instance,
+                                                     object.Location("$dynamicRef"));
                 if (!target)
                 {
                     evaluation.valid = false;
@@ -1743,7 +1803,7 @@ private:
                 evaluation.Merge(Validate(*target->schema, instance, frame.Subschema()));
             }
         }
-        ValidateType(object, instance, frame);
+        ValidateType(object, node->types, instance, frame);
         ValidateEnumAndConst(object, instance, frame);
         ValidateCompositions(object, instance, frame, evaluation);
 
@@ -1767,35 +1827,14 @@ private:
         return evaluation;
     }
 
-    void ValidateType(const JsonSchemaKeywords& schema, const JsonValue& instance,
-                      const EvaluationFrame& frame)
+    void ValidateType(const JsonSchemaKeywords& schema, JsonSchemaTypeMask allowedTypes,
+                      const JsonValue& instance, const EvaluationFrame& frame)
     {
-        if (ShouldStop())
+        if (ShouldStop() || !schema.contains("type"))
         {
             return;
         }
-        const auto* typeValue = schema.if_contains("type");
-        if (typeValue == nullptr)
-        {
-            return;
-        }
-
-        bool matches = false;
-        if (typeValue->is_string())
-        {
-            matches = MatchesType(instance, ToStringView(typeValue->as_string()));
-        }
-        else
-        {
-            const auto& types = typeValue->as_array();
-            matches = std::any_of(
-                types.begin(), types.end(),
-                [&instance](const JsonValue& candidate)
-                {
-                    return MatchesType(instance, ToStringView(candidate.as_string()));
-                });
-        }
-        if (!matches)
+        if ((allowedTypes & InstanceTypes(instance)) == 0)
         {
             AddError(frame.instance, schema.Location("type"),
                      "value does not match the required type");
@@ -2081,7 +2120,8 @@ private:
                             return;
                         }
                         const auto patternPath = keywordPath.Key(pattern.key());
-                        const auto* expression = FindPattern(frame.instance, patternPath);
+                        const auto* expression =
+                            FindPattern(pattern.value(), frame.instance, patternPath);
                         if (!expression)
                         {
                             continue;
@@ -2516,7 +2556,7 @@ private:
                 AddError(frame.instance, keywordPath, "pattern must be a string");
                 return;
             }
-            const auto* expression = FindPattern(frame.instance, keywordPath);
+            const auto* expression = FindPattern(*pattern, frame.instance, keywordPath);
             if (expression)
             {
                 if (!MatchesPattern(*expression, value, frame.instance, keywordPath))

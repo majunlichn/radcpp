@@ -1018,9 +1018,9 @@ void JsonSchemaReferences::SetPatterns(Patterns patterns)
     m_patterns = std::move(patterns);
 }
 
-const JsonSchemaRegex* JsonSchemaReferences::FindPattern(std::string_view schemaPath) const
+const JsonSchemaRegex* JsonSchemaReferences::FindPattern(const JsonValue& owner) const
 {
-    const auto found = m_patterns.find(schemaPath);
+    const auto found = m_patterns.find(&owner);
     return found == m_patterns.end() ? nullptr : &found->second;
 }
 

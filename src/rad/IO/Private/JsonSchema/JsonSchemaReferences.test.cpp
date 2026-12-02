@@ -63,11 +63,12 @@ TEST(JsonSchemaInternalReferences, IndexLookup)
     const auto prefixPath = rad::detail::ChildPath("/0/$defs", prefix);
     const auto sourcePath = rad::detail::ChildPath("/0/properties", name);
     const auto referencePath = rad::detail::ChildPath(sourcePath, "$ref");
-    const auto patternPath = rad::detail::ChildPath(targetPath, "pattern");
+    const auto* patternOwner = rad::detail::FindJsonSchemaValue(references.Documents(), targetPath);
+    ASSERT_NE(patternOwner, nullptr);
     auto pattern = rad::detail::JsonSchemaRegex::Compile("^x$");
     ASSERT_TRUE(pattern);
     rad::detail::JsonSchemaReferences::Patterns patterns;
-    patterns.emplace(patternPath, std::move(pattern.value()));
+    patterns.emplace(patternOwner, std::move(pattern.value()));
     references.SetPatterns(std::move(patterns));
 
     const auto check = [&](std::string_view path, bool found)
@@ -113,16 +114,13 @@ TEST(JsonSchemaInternalReferences, IndexLookup)
     EXPECT_EQ(references.Find(paddedReference), nullptr);
     EXPECT_EQ(references.Find({}), nullptr);
 
-    const auto paddedPattern = patternPath + "/missing";
-    const auto* expression =
-        references.FindPattern(std::string_view(paddedPattern).substr(0, patternPath.size()));
+    const auto* expression = references.FindPattern(*patternOwner);
     ASSERT_NE(expression, nullptr);
     rad::detail::JsonSchemaRegex::MatchContext context({});
     const auto matches = expression->Matches("x", context);
     ASSERT_TRUE(matches);
     EXPECT_TRUE(matches.value());
-    EXPECT_EQ(references.FindPattern(paddedPattern), nullptr);
-    EXPECT_EQ(references.FindPattern({}), nullptr);
+    EXPECT_EQ(references.FindPattern(schema), nullptr);
 }
 
 TEST(JsonSchemaInternalReferences, BoundTargetsSurviveMoves)

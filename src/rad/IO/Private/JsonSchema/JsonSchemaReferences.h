@@ -9,6 +9,7 @@
 #include "JsonSchemaValues.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -53,7 +54,8 @@ public:
 
     using Resolution = Result<Target, JsonSchemaCompileError>;
     using Anchors = std::unordered_map<std::string, std::string>;
-    using Patterns = JsonSchemaStringMap<JsonSchemaRegex>;
+    // Keyed by a pattern keyword's value or by a patternProperties member's subschema.
+    using Patterns = boost::unordered_flat_map<const JsonValue*, JsonSchemaRegex>;
 
     struct Divisor
     {
@@ -65,11 +67,17 @@ public:
     // A reference index entry; its key is the schema location's stable internal path.
     using IndexedSchema = JsonSchemaStringMap<JsonSchemaVocabularyProfile>::value_type;
 
-    // A checked schema: its indexed path and the keywords its vocabulary profile enables.
+    // A checked schema: its indexed path, the keywords its vocabulary profile enables, and
+    // values prepared for them.
     struct SchemaNode
     {
         const std::string* path = nullptr;
         JsonSchemaKeywordMask keywords = 0;
+        // Bound $ref, and bound $recursiveRef or $dynamicRef; null when absent or unindexed.
+        const Resolution* reference = nullptr;
+        const Resolution* dynamicReference = nullptr;
+        // One bit per type name that the type keyword allows.
+        std::uint8_t types = 0;
     };
 
     // Keyed by boolean and object schemas in the retained documents.
@@ -103,7 +111,7 @@ public:
     [[nodiscard]] const SchemaNode* FindSchemaNode(const JsonValue& schema) const;
     [[nodiscard]] const JsonSchemaCompileError* ProfileError(std::string_view schemaPath) const;
     void SetPatterns(Patterns patterns);
-    [[nodiscard]] const JsonSchemaRegex* FindPattern(std::string_view schemaPath) const;
+    [[nodiscard]] const JsonSchemaRegex* FindPattern(const JsonValue& owner) const;
     void SetDivisors(Divisors divisors);
     [[nodiscard]] const JsonSchemaDecimalNumber* FindDivisor(const JsonValue& value) const;
     void SetEvaluationRequirements(EvaluationRequirements requirements);
