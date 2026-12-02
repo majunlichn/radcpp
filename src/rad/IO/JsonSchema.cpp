@@ -503,6 +503,16 @@ private:
         }
     }
 
+    void CheckRecursiveRoot(const std::string& resource, std::size_t depth)
+    {
+        const auto* root = detail::FindJsonSchemaValue(m_rootSchema, resource);
+        // An already checked root must not be charged the depth of this second visit.
+        if (root != nullptr && !m_checkedSchemas.contains(root))
+        {
+            ValidateSchemaDefinition(*root, resource, depth);
+        }
+    }
+
     void ValidateSchemaDefinition(const JsonValue& schema, std::string_view schemaPath,
                                   std::size_t depth)
     {
@@ -535,7 +545,7 @@ private:
             return;
         }
 
-        if (m_dialect == JsonSchemaDialect::Draft2020_12)
+        if (m_dialect != JsonSchemaDialect::Draft7)
         {
             const auto* resource = m_references.Resource(schemaPath);
             if (resource == nullptr)
@@ -547,9 +557,25 @@ private:
                 m_checkedResources.end())
             {
                 m_checkedResources.push_back(*resource);
-                // Dynamic references can reach anchors outside the static validation path.
-                if (const auto* anchors = m_references.DynamicAnchors(*resource))
+                if (m_dialect == JsonSchemaDialect::Draft2019_09)
                 {
+                    // Only a recursive reference can rebind to an anchored resource root that
+                    // no reference targets statically.
+                    if (m_references.HasRecursiveAnchor(*resource))
+                    {
+                        if (m_hasRecursiveRebinding)
+                        {
+                            CheckRecursiveRoot(*resource, depth + 1);
+                        }
+                        else
+                        {
+                            m_uncheckedRecursiveRoots.push_back(resource);
+                        }
+                    }
+                }
+                else if (const auto* anchors = m_references.DynamicAnchors(*resource))
+                {
+                    // Dynamic references can reach anchors outside the static validation path.
                     for (const auto& [name, path] : *anchors)
                     {
                         const auto* target = detail::FindJsonSchemaValue(m_rootSchema, path);
@@ -602,6 +628,16 @@ private:
                     return;
                 }
                 ValidateSchemaDefinition(*target->schema, target->path, depth + 1);
+                if (m_references.HasRecursiveAnchor(target->path))
+                {
+                    m_hasRecursiveRebinding = true;
+                    while (!m_uncheckedRecursiveRoots.empty())
+                    {
+                        const auto* resource = m_uncheckedRecursiveRoots.back();
+                        m_uncheckedRecursiveRoots.pop_back();
+                        CheckRecursiveRoot(*resource, depth + 1);
+                    }
+                }
             }
         }
         else if (m_dialect == JsonSchemaDialect::Draft2020_12)
@@ -1067,6 +1103,9 @@ private:
     std::optional<JsonSchemaCompileError> m_compileError;
     std::unordered_set<const JsonValue*> m_checkedSchemas;
     std::vector<std::string> m_checkedResources;
+    // Draft 2019-09 anchored resource roots entered before any rebinding recursive reference.
+    std::vector<const std::string*> m_uncheckedRecursiveRoots;
+    bool m_hasRecursiveRebinding = false;
     detail::JsonSchemaReferences::Patterns m_patterns;
     detail::JsonSchemaReferences::Divisors m_divisors;
     detail::JsonSchemaReferences::KeywordMasks m_keywordMasks;
@@ -1479,26 +1518,15 @@ private:
                 return evaluation;
             }
         }
-        detail::JsonSchemaKeywordMask keywordMask = 0;
-        if (const auto* compiled = m_references.FindKeywordMask(schema))
+        const auto* keywordMask = m_references.FindKeywordMask(schema);
+        if (keywordMask == nullptr)
         {
-            keywordMask = *compiled;
+            AddEvaluationError(JsonSchemaValidationStatus::InternalError, instancePath, schemaPath,
+                               "compiled schema keywords do not exist");
+            evaluation.valid = false;
+            return evaluation;
         }
-        else
-        {
-            // Draft 2019-09 recursive rebinding can reach a resource root that no reference
-            // targets statically, so compilation never recorded its keywords.
-            const auto* profile = m_references.Profile(schemaPath);
-            if (profile == nullptr)
-            {
-                AddEvaluationError(JsonSchemaValidationStatus::InternalError, instancePath,
-                                   schemaPath, "compiled schema vocabulary profile does not exist");
-                evaluation.valid = false;
-                return evaluation;
-            }
-            keywordMask = EnabledKeywords(schema.as_object(), *profile);
-        }
-        const JsonSchemaKeywords object(schema.as_object(), keywordMask);
+        const JsonSchemaKeywords object(schema.as_object(), *keywordMask);
         if (const auto* reference = object.if_contains("$ref"))
         {
             const auto target =

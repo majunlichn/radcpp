@@ -190,6 +190,9 @@ struct JsonSchemaCompileOptions
 //   a missing fragment in a registered document is an error, not a built-in fallback.
 // - $ref targets are static. $dynamicRef can rebind named dynamic anchors through the active
 //   resource scope; JSON Pointer targets and ordinary anchors remain static.
+// - $recursiveRef can rebind to the outermost resource root with a true $recursiveAnchor in
+//   the active scope. When a checked schema contains such a reference, compilation also checks
+//   the root of each anchored resource it enters, even when no reference targets that root.
 // - Resolution performs no file or network access; URIs identify registered resources.
 //
 // Dialects and vocabularies:

@@ -936,6 +936,112 @@ TEST(JsonSchemaReferences, RecursiveRegistryAndCopies)
     }
 }
 
+TEST(JsonSchemaReferences, RecursiveAnchorRootCompilation)
+{
+    // Only recursive rebinding reaches the root of tree.json; no reference targets it.
+    const std::string treeUri = "https://example.com/tree.json";
+    const auto compile =
+        [&treeUri](std::string_view rootKeywords,
+                   std::string_view entry = R"json({"$ref": "node.json#/$defs/entry"})json")
+    {
+        const auto tree = std::string(R"json({"$recursiveAnchor": true, )json") +
+                          std::string(rootKeywords) + R"json(, "$defs": {"entry": )json" +
+                          std::string(entry) + "}}";
+        rad::JsonSchemaCompileOptions options{.dialect = rad::JsonSchemaDialect::Draft2019_09};
+        options.documents = {
+            MakeJsonDocument(rad::ParseJson(tree).value(), treeUri),
+            MakeJsonDocument(rad::ParseJson(R"json({"$recursiveAnchor": true,
+                 "$defs": {"entry": {"$recursiveRef": "#"}}})json")
+                                 .value(),
+                             "https://example.com/node.json"),
+        };
+        return rad::JsonSchema::Compile(
+            MakeJsonDocument(rad::JsonObject{{"$ref", "tree.json#/$defs/entry"}},
+                             "https://example.com/root.json"),
+            options);
+    };
+
+    // The root's property paths, pattern, divisor, and annotation requirements are prepared.
+    {
+        const auto compiled = compile(R"json("properties": {"name": {"type": "string"}},
+            "patternProperties": {"^x-": {"multipleOf": 0.5}},
+            "unevaluatedProperties": false)json");
+        ASSERT_TRUE(compiled) << compiled.error().message;
+        EXPECT_TRUE(compiled.value().Validate(rad::JsonObject{{"name", "a"}, {"x-step", 1.5}}));
+
+        struct Case
+        {
+            rad::JsonValue instance;
+            std::string_view instancePath;
+            std::string_view schemaPath;
+        };
+        const Case cases[] = {
+            {rad::JsonObject{{"name", 1}}, "/name", "/properties/name/type"},
+            {rad::JsonObject{{"x-step", 0.75}}, "/x-step", "/patternProperties/^x-/multipleOf"},
+            {rad::JsonObject{{"extra", true}}, "/extra", "/unevaluatedProperties"},
+        };
+        for (const auto& testCase : cases)
+        {
+            SCOPED_TRACE(testCase.schemaPath);
+            const auto result = compiled.value().Validate(testCase.instance);
+            EXPECT_EQ(result.status, rad::JsonSchemaValidationStatus::Completed);
+            ASSERT_FALSE(result.errors.empty());
+            EXPECT_EQ(result.errors[0].instancePath, testCase.instancePath);
+            EXPECT_EQ(result.errors[0].schemaPath, testCase.schemaPath);
+            EXPECT_EQ(result.errors[0].schemaUri, treeUri);
+        }
+    }
+
+    // Invalid definitions in the root are rejected instead of reaching validation.
+    {
+        struct Case
+        {
+            std::string_view rootKeywords;
+            std::string_view path;
+            std::string_view message;
+        };
+        constexpr Case cases[] = {
+            {R"json("type": 5)json", "/type",
+             "type must be a known type name or a non-empty array of type names"},
+            {R"json("multipleOf": 0)json", "/multipleOf",
+             "multipleOf must be a positive finite number"},
+        };
+        for (const auto& testCase : cases)
+        {
+            SCOPED_TRACE(testCase.rootKeywords);
+            const auto compiled = compile(testCase.rootKeywords);
+            ASSERT_FALSE(compiled);
+            EXPECT_EQ(compiled.error().code, rad::JsonSchemaCompileErrorCode::InvalidSchema);
+            EXPECT_EQ(compiled.error().schemaUri, treeUri);
+            EXPECT_EQ(compiled.error().schemaPath, testCase.path);
+            EXPECT_EQ(compiled.error().message, testCase.message);
+        }
+    }
+
+    // Without a recursive reference nothing can rebind to the root, so it stays unchecked.
+    {
+        const auto compiled = compile(R"json("type": 5)json", R"json({"type": "integer"})json");
+        ASSERT_TRUE(compiled) << compiled.error().message;
+        EXPECT_TRUE(compiled.value().Validate(1));
+        EXPECT_FALSE(compiled.value().Validate("text"));
+    }
+
+    // An anchored root that is already being checked consumes no additional compilation depth.
+    {
+        rad::JsonSchemaCompileOptions options{.dialect = rad::JsonSchemaDialect::Draft2019_09};
+        options.maxCompilationDepth = 2;
+        const auto schema = rad::ParseJson(R"json({"$recursiveAnchor": true, "properties": {
+            "child": {"$recursiveRef": "#"},
+            "leaf": {"properties": {
+                "tag": {"$id": "tag.json", "$recursiveAnchor": true, "type": "string"}}}}})json");
+        ASSERT_TRUE(schema);
+        const auto compiled = rad::JsonSchema::Compile(MakeJsonDocument(schema.value()), options);
+        ASSERT_TRUE(compiled) << compiled.error().message;
+        EXPECT_TRUE(compiled.value().Validate(
+            rad::JsonObject{{"child", rad::JsonObject{{"leaf", rad::JsonObject{{"tag", "a"}}}}}}));
+    }
+}
+
 TEST(JsonSchemaReferences, RecursiveResourceLimits)
 {
     struct Case
