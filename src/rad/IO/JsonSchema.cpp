@@ -1805,6 +1805,7 @@ private:
             return;
         }
         const JsonObject* properties = nullptr;
+        std::size_t matchedProperties = 0;
         if (const auto* propertiesValue = schema.if_contains("properties"))
         {
             const auto errorsBefore = m_errorCount;
@@ -1836,6 +1837,7 @@ private:
                     const auto found = instance.find(property.key());
                     if (found != instance.end())
                     {
+                        ++matchedProperties;
                         if (propertyPath.empty())
                         {
                             propertyPath.reserve(instancePath.size() + 1 + property.key().size());
@@ -1866,7 +1868,9 @@ private:
             return;
         }
         // additionalProperties needs local coverage even when annotations are disabled.
-        const auto* additional = schema.if_contains("additionalProperties");
+        const auto* additional = matchedProperties == instance.size()
+                                     ? nullptr
+                                     : schema.if_contains("additionalProperties");
         std::vector<bool> patternMatches;
         if (const auto* patterns = schema.if_contains("patternProperties"))
         {

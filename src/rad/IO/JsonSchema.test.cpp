@@ -1486,6 +1486,12 @@ TEST(JsonSchema, AdditionalPropertiesWithoutUnevaluated)
             rad::JsonSchema::Compile(MakeJsonDocument(schema.value()), {.dialect = dialect});
         ASSERT_TRUE(compiled) << compiled.error().message;
         const rad::JsonValue valid = rad::JsonObject{{"pOne", 1}, {"known/~", 2}};
+        {
+            // Equal schema and instance sizes do not imply that the names match.
+            const auto result = compiled.value().Validate(rad::JsonObject{{"extra", 1}});
+            ASSERT_EQ(result.errors.size(), 1);
+            EXPECT_EQ(result.errors[0].schemaPath, "/additionalProperties");
+        }
         for (const std::size_t maxErrors : {0U, 1U, 64U})
         {
             SCOPED_TRACE(maxErrors);
@@ -1503,5 +1509,21 @@ TEST(JsonSchema, AdditionalPropertiesWithoutUnevaluated)
             EXPECT_EQ(result.errors[0].instancePath, "/extra");
             EXPECT_EQ(result.errors[0].schemaPath, "/additionalProperties");
         }
+
     }
+}
+
+TEST(JsonSchema, FullyDeclaredPropertiesStillEvaluatePatterns)
+{
+    const auto schema = rad::ParseJson(R"json({
+        "properties": {"x": false}, "patternProperties": {"^x": false},
+        "additionalProperties": false
+    })json");
+    ASSERT_TRUE(schema);
+    const auto compiled = rad::JsonSchema::Compile(MakeJsonDocument(schema.value()));
+    ASSERT_TRUE(compiled) << compiled.error().message;
+    const auto result = compiled.value().Validate(rad::JsonObject{{"x", 1}});
+    ASSERT_EQ(result.errors.size(), 2);
+    EXPECT_EQ(result.errors[0].schemaPath, "/properties/x");
+    EXPECT_EQ(result.errors[1].schemaPath, "/patternProperties/^x");
 }
