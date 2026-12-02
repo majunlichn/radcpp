@@ -990,23 +990,19 @@ JsonSchemaDialect JsonSchemaReferences::Dialect() const
 
 const JsonSchemaVocabularyProfile* JsonSchemaReferences::Profile(std::string_view schemaPath) const
 {
-    if (m_uniformProfile)
-    {
-        return &*m_uniformProfile;
-    }
     const auto found = m_profiles.find(schemaPath);
     return found == m_profiles.end() ? nullptr : &found->second;
 }
 
-void JsonSchemaReferences::ShareUniformProfile()
+void JsonSchemaReferences::SetKeywordMasks(KeywordMasks masks)
 {
-    m_uniformProfile.reset();
-    if (!m_profiles.empty() &&
-        std::all_of(m_profiles.begin(), m_profiles.end(), [this](const auto& entry)
-                    { return entry.second == m_profiles.begin()->second; }))
-    {
-        m_uniformProfile = m_profiles.begin()->second;
-    }
+    m_keywordMasks = std::move(masks);
+}
+
+const JsonSchemaKeywordMask* JsonSchemaReferences::FindKeywordMask(const JsonValue& schema) const
+{
+    const auto found = m_keywordMasks.find(&schema);
+    return found == m_keywordMasks.end() ? nullptr : &found->second;
 }
 
 void JsonSchemaReferences::SetPatterns(Patterns patterns)

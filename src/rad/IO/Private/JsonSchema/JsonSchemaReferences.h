@@ -3,6 +3,7 @@
 #include <rad/IO/JsonSchema.h>
 
 #include "JsonSchemaDialects.h"
+#include "JsonSchemaKeywords.h"
 #include "JsonSchemaRegex.h"
 #include "JsonSchemaPaths.h"
 #include "JsonSchemaValues.h"
@@ -10,11 +11,12 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
+
+#include <boost/unordered/unordered_flat_map.hpp>
 
 namespace rad::detail
 {
@@ -61,6 +63,8 @@ public:
     };
 
     using Divisors = std::vector<Divisor>;
+    // Keyed by schema objects in the retained documents.
+    using KeywordMasks = boost::unordered_flat_map<const JsonValue*, JsonSchemaKeywordMask>;
 
     // Conservative across checked schemas, including reference and dynamic-anchor targets.
     struct EvaluationRequirements
@@ -84,9 +88,10 @@ public:
     [[nodiscard]] const Anchors* DynamicAnchors(std::string_view resourcePath) const;
     [[nodiscard]] JsonSchemaDialect Dialect() const;
     [[nodiscard]] const JsonSchemaVocabularyProfile* Profile(std::string_view schemaPath) const;
-    // When every indexed location has the same profile, Profile returns it without a lookup,
-    // including for unindexed paths. Call once compilation no longer needs missing-path results.
-    void ShareUniformProfile();
+    void SetKeywordMasks(KeywordMasks masks);
+    // Keywords present in a checked schema object and enabled by its vocabulary profile.
+    // Null for schema objects that compilation did not check.
+    [[nodiscard]] const JsonSchemaKeywordMask* FindKeywordMask(const JsonValue& schema) const;
     [[nodiscard]] bool CachePropertyPaths(const JsonObject& properties, std::string_view path);
     [[nodiscard]] std::span<const std::string* const>
     PropertyPaths(const JsonObject& properties) const;
@@ -107,7 +112,7 @@ private:
     JsonSchemaStringMap<Anchors> m_dynamicAnchors;
     JsonSchemaDialect m_dialect = JsonSchemaDialect::Draft2020_12;
     JsonSchemaStringMap<JsonSchemaVocabularyProfile> m_profiles;
-    std::optional<JsonSchemaVocabularyProfile> m_uniformProfile;
+    KeywordMasks m_keywordMasks;
     // In retained object iteration order; pointers refer to stable keys in m_profiles.
     using PropertyPathMap = std::unordered_map<const JsonObject*, std::vector<const std::string*>>;
     std::unique_ptr<PropertyPathMap> m_propertyPaths;

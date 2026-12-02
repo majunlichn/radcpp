@@ -1,5 +1,6 @@
 #include <rad/IO/JsonSchema.h>
 
+#include "Private/JsonSchema/JsonSchemaKeywords.h"
 #include "Private/JsonSchema/JsonSchemaRegex.h"
 #include "Private/JsonSchema/JsonSchemaReferences.h"
 #include "Private/JsonSchema/JsonSchemaVocabularies.h"
@@ -301,29 +302,46 @@ using DecimalNumber = detail::JsonSchemaDecimalNumber;
     return std::find(types.begin(), types.end(), type) != types.end();
 }
 
+using Keyword = detail::JsonSchemaKeywordName;
+
+[[nodiscard]] detail::JsonSchemaKeywordMask EnabledKeywords(
+    const JsonObject& object, const detail::JsonSchemaVocabularyProfile& profile)
+{
+    detail::JsonSchemaKeywordMask keywordMask = 0;
+    for (const auto& member : object)
+    {
+        const auto bit = detail::FindJsonSchemaKeywordBit(member.key());
+        if (bit != 0 && profile.IsKeywordEnabled(member.key()))
+        {
+            keywordMask |= bit;
+        }
+    }
+    return keywordMask;
+}
+
+// Looks up only keywords that are present and enabled, so absent ones cost a bit test.
 class JsonSchemaKeywords
 {
 public:
-    JsonSchemaKeywords(const JsonObject& object,
-                       const detail::JsonSchemaVocabularyProfile& profile) :
+    JsonSchemaKeywords(const JsonObject& object, detail::JsonSchemaKeywordMask mask) :
         m_object(object),
-        m_profile(profile)
+        m_mask(mask)
     {
     }
 
-    [[nodiscard]] const JsonValue* if_contains(std::string_view keyword) const
+    [[nodiscard]] const JsonValue* if_contains(Keyword keyword) const
     {
-        return m_profile.IsKeywordEnabled(keyword) ? m_object.if_contains(keyword) : nullptr;
+        return contains(keyword) ? m_object.if_contains(keyword.name) : nullptr;
     }
 
-    [[nodiscard]] bool contains(std::string_view keyword) const
+    [[nodiscard]] bool contains(Keyword keyword) const noexcept
     {
-        return if_contains(keyword) != nullptr;
+        return (m_mask & keyword.bit) != 0;
     }
 
 private:
     const JsonObject& m_object;
-    const detail::JsonSchemaVocabularyProfile& m_profile;
+    detail::JsonSchemaKeywordMask m_mask;
 }; // class JsonSchemaKeywords
 
 struct ReferenceTarget
@@ -405,6 +423,11 @@ public:
     [[nodiscard]] detail::JsonSchemaReferences::Divisors TakeDivisors()
     {
         return std::move(m_divisors);
+    }
+
+    [[nodiscard]] detail::JsonSchemaReferences::KeywordMasks TakeKeywordMasks()
+    {
+        return std::move(m_keywordMasks);
     }
 
 private:
@@ -546,7 +569,9 @@ private:
             AddError(schemaPath, "compiled schema vocabulary profile does not exist");
             return;
         }
-        const JsonSchemaKeywords object(schema.as_object(), *profile);
+        const auto keywordMask = EnabledKeywords(schema.as_object(), *profile);
+        m_keywordMasks.emplace(&schema, keywordMask);
+        const JsonSchemaKeywords object(schema.as_object(), keywordMask);
         if (const auto* reference = object.if_contains("$ref"))
         {
             const auto target = ResolveReference(*reference, ChildPath(schemaPath, "$ref"));
@@ -660,45 +685,47 @@ private:
                                                  }));
         }
 
-        constexpr std::array sizeKeywords = {
-            "minProperties", "maxProperties", "minItems",
-            "maxItems",      "minLength",     "maxLength",
+        constexpr Keyword sizeKeywords[] = {
+            "minProperties", "maxProperties", "minItems", "maxItems", "minLength", "maxLength",
         };
-        for (const std::string_view keyword : sizeKeywords)
+        for (const Keyword keyword : sizeKeywords)
         {
             if (const auto* value = object.if_contains(keyword);
                 value != nullptr && !IsNonNegativeInteger(*value))
             {
-                AddError(ChildPath(schemaPath, keyword),
-                         std::string(keyword) + " must be a non-negative integer");
+                AddError(ChildPath(schemaPath, keyword.name),
+                         std::string(keyword.name) + " must be a non-negative integer");
             }
         }
         if (m_dialect != JsonSchemaDialect::Draft7)
         {
-            constexpr std::array containsSizeKeywords = {"minContains", "maxContains"};
-            for (const std::string_view keyword : containsSizeKeywords)
+            constexpr Keyword containsSizeKeywords[] = {"minContains", "maxContains"};
+            for (const Keyword keyword : containsSizeKeywords)
             {
                 if (const auto* value = object.if_contains(keyword);
                     value != nullptr && !IsNonNegativeInteger(*value))
                 {
-                    AddError(ChildPath(schemaPath, keyword),
-                             std::string(keyword) + " must be a non-negative integer");
+                    AddError(ChildPath(schemaPath, keyword.name),
+                             std::string(keyword.name) + " must be a non-negative integer");
                 }
             }
         }
 
-        constexpr std::array numberKeywords = {
-            "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+        constexpr Keyword numberKeywords[] = {
+            "minimum",
+            "maximum",
+            "exclusiveMinimum",
+            "exclusiveMaximum",
         };
-        for (const std::string_view keyword : numberKeywords)
+        for (const Keyword keyword : numberKeywords)
         {
             if (const auto* value = object.if_contains(keyword);
                 value != nullptr &&
                 (!IsNumber(*value) ||
                  (value->is_double() && !std::isfinite(value->as_double()))))
             {
-                AddError(ChildPath(schemaPath, keyword),
-                         std::string(keyword) + " must be a finite number");
+                AddError(ChildPath(schemaPath, keyword.name),
+                         std::string(keyword.name) + " must be a finite number");
             }
         }
         if (const auto* value = object.if_contains("multipleOf"))
@@ -817,14 +844,15 @@ private:
                                      depth + 1);
         }
 
-        const std::string_view definitionsKeyword =
-            m_dialect == JsonSchemaDialect::Draft7 ? "definitions" : "$defs";
+        const Keyword definitionsKeyword =
+            m_dialect == JsonSchemaDialect::Draft7 ? Keyword("definitions") : Keyword("$defs");
         if (const auto* definitions = object.if_contains(definitionsKeyword))
         {
-            const auto definitionsPath = ChildPath(schemaPath, definitionsKeyword);
+            const auto definitionsPath = ChildPath(schemaPath, definitionsKeyword.name);
             if (!definitions->is_object())
             {
-                AddError(definitionsPath, std::string(definitionsKeyword) + " must be an object");
+                AddError(definitionsPath,
+                         std::string(definitionsKeyword.name) + " must be an object");
             }
             else
             {
@@ -848,12 +876,12 @@ private:
             ValidateSchemaDefinition(*contains, ChildPath(schemaPath, "contains"),
                                      depth + 1);
         }
-        constexpr std::array conditionalKeywords = {"if", "then", "else"};
-        for (const std::string_view keyword : conditionalKeywords)
+        constexpr Keyword conditionalKeywords[] = {"if", "then", "else"};
+        for (const Keyword keyword : conditionalKeywords)
         {
             if (const auto* conditional = object.if_contains(keyword))
             {
-                ValidateSchemaDefinition(*conditional, ChildPath(schemaPath, keyword),
+                ValidateSchemaDefinition(*conditional, ChildPath(schemaPath, keyword.name),
                                          depth + 1);
             }
         }
@@ -894,16 +922,17 @@ private:
         }
         if (m_dialect != JsonSchemaDialect::Draft7)
         {
-            constexpr std::array unevaluatedKeywords = {
-                "unevaluatedProperties", "unevaluatedItems",
+            constexpr Keyword unevaluatedKeywords[] = {
+                "unevaluatedProperties",
+                "unevaluatedItems",
             };
-            for (const std::string_view keyword : unevaluatedKeywords)
+            for (const Keyword keyword : unevaluatedKeywords)
             {
                 if (const auto* unevaluated = object.if_contains(keyword))
                 {
-                    m_evaluationRequirements.properties |= keyword == "unevaluatedProperties";
-                    m_evaluationRequirements.items |= keyword == "unevaluatedItems";
-                    ValidateSchemaDefinition(*unevaluated, ChildPath(schemaPath, keyword),
+                    m_evaluationRequirements.properties |= keyword.name == "unevaluatedProperties";
+                    m_evaluationRequirements.items |= keyword.name == "unevaluatedItems";
+                    ValidateSchemaDefinition(*unevaluated, ChildPath(schemaPath, keyword.name),
                                              depth + 1);
                 }
             }
@@ -943,15 +972,15 @@ private:
     void ValidateCompositionDefinitions(const JsonSchemaKeywords& object,
                                         std::string_view schemaPath, std::size_t depth)
     {
-        constexpr std::array compositionKeywords = {"allOf", "anyOf", "oneOf"};
-        for (const std::string_view keyword : compositionKeywords)
+        constexpr Keyword compositionKeywords[] = {"allOf", "anyOf", "oneOf"};
+        for (const Keyword keyword : compositionKeywords)
         {
             if (const auto* alternatives = object.if_contains(keyword))
             {
-                const auto keywordPath = ChildPath(schemaPath, keyword);
+                const auto keywordPath = ChildPath(schemaPath, keyword.name);
                 if (!alternatives->is_array() || alternatives->as_array().empty())
                 {
-                    AddError(keywordPath, std::string(keyword) + " must be a non-empty array");
+                    AddError(keywordPath, std::string(keyword.name) + " must be a non-empty array");
                 }
                 else
                 {
@@ -974,12 +1003,14 @@ private:
     void ValidateDependenciesSchema(const JsonSchemaKeywords& schema,
                                     std::string_view schemaPath, std::size_t depth)
     {
-        constexpr std::array keywords = {
-            "dependencies", "dependentRequired", "dependentSchemas",
+        constexpr Keyword keywords[] = {
+            "dependencies",
+            "dependentRequired",
+            "dependentSchemas",
         };
-        for (const std::string_view keyword : keywords)
+        for (const Keyword keyword : keywords)
         {
-            if (keyword != "dependencies" && m_dialect == JsonSchemaDialect::Draft7)
+            if (keyword.name != "dependencies" && m_dialect == JsonSchemaDialect::Draft7)
             {
                 continue;
             }
@@ -988,18 +1019,18 @@ private:
             {
                 continue;
             }
-            const auto keywordPath = ChildPath(schemaPath, keyword);
+            const auto keywordPath = ChildPath(schemaPath, keyword.name);
             if (!dependencies->is_object())
             {
-                AddError(keywordPath, std::string(keyword) + " must be an object");
+                AddError(keywordPath, std::string(keyword.name) + " must be an object");
                 continue;
             }
             for (const auto& dependency : dependencies->as_object())
             {
                 const auto dependencyPath = ChildPath(keywordPath, dependency.key());
                 const auto& value = dependency.value();
-                if (keyword == "dependentRequired" ||
-                    (keyword == "dependencies" && value.is_array()))
+                if (keyword.name == "dependentRequired" ||
+                    (keyword.name == "dependencies" && value.is_array()))
                 {
                     if (!value.is_array())
                     {
@@ -1038,6 +1069,7 @@ private:
     std::vector<std::string> m_checkedResources;
     detail::JsonSchemaReferences::Patterns m_patterns;
     detail::JsonSchemaReferences::Divisors m_divisors;
+    detail::JsonSchemaReferences::KeywordMasks m_keywordMasks;
     detail::JsonSchemaReferences::EvaluationRequirements m_evaluationRequirements;
 }; // class JsonSchemaCompiler
 
@@ -1447,15 +1479,26 @@ private:
                 return evaluation;
             }
         }
-        const auto* profile = m_references.Profile(schemaPath);
-        if (profile == nullptr)
+        detail::JsonSchemaKeywordMask keywordMask = 0;
+        if (const auto* compiled = m_references.FindKeywordMask(schema))
         {
-            AddEvaluationError(JsonSchemaValidationStatus::InternalError, instancePath,
-                               schemaPath, "compiled schema vocabulary profile does not exist");
-            evaluation.valid = false;
-            return evaluation;
+            keywordMask = *compiled;
         }
-        const JsonSchemaKeywords object(schema.as_object(), *profile);
+        else
+        {
+            // Draft 2019-09 recursive rebinding can reach a resource root that no reference
+            // targets statically, so compilation never recorded its keywords.
+            const auto* profile = m_references.Profile(schemaPath);
+            if (profile == nullptr)
+            {
+                AddEvaluationError(JsonSchemaValidationStatus::InternalError, instancePath,
+                                   schemaPath, "compiled schema vocabulary profile does not exist");
+                evaluation.valid = false;
+                return evaluation;
+            }
+            keywordMask = EnabledKeywords(schema.as_object(), *profile);
+        }
+        const JsonSchemaKeywords object(schema.as_object(), keywordMask);
         if (const auto* reference = object.if_contains("$ref"))
         {
             const auto target =
@@ -1699,17 +1742,17 @@ private:
             {
                 return;
             }
-            const std::string_view keyword = matches->valid ? "then" : "else";
+            const Keyword keyword = matches->valid ? Keyword("then") : Keyword("else");
             evaluation.Merge(std::move(*matches));
             if (const auto* branch = schema.if_contains(keyword))
             {
                 evaluation.Merge(Validate(*branch, instance, instancePath,
-                                          ChildPath(schemaPath, keyword), depth + 1));
+                                          ChildPath(schemaPath, keyword.name), depth + 1));
             }
         }
     }
 
-    void ValidateAlternative(const JsonSchemaKeywords& schema, std::string_view keyword,
+    void ValidateAlternative(const JsonSchemaKeywords& schema, Keyword keyword,
                              const JsonValue& instance, std::string_view instancePath,
                              std::string_view schemaPath, std::size_t depth, bool exactlyOne,
                              Evaluation& evaluation)
@@ -1724,11 +1767,11 @@ private:
             return;
         }
 
-        const auto keywordPath = ChildPath(schemaPath, keyword);
+        const auto keywordPath = ChildPath(schemaPath, keyword.name);
         if (!alternatives->is_array() || alternatives->as_array().empty())
         {
             AddError(instancePath, keywordPath,
-                     std::string(keyword) + " must be a non-empty array");
+                     std::string(keyword.name) + " must be a non-empty array");
             return;
         }
 
@@ -2051,16 +2094,18 @@ private:
             return;
         }
         const auto& instance = instanceValue.as_object();
-        constexpr std::array keywords = {
-            "dependencies", "dependentRequired", "dependentSchemas",
+        constexpr Keyword keywords[] = {
+            "dependencies",
+            "dependentRequired",
+            "dependentSchemas",
         };
-        for (const std::string_view keyword : keywords)
+        for (const Keyword keyword : keywords)
         {
             if (ShouldStop())
             {
                 return;
             }
-            if (keyword != "dependencies" && m_dialect == JsonSchemaDialect::Draft7)
+            if (keyword.name != "dependencies" && m_dialect == JsonSchemaDialect::Draft7)
             {
                 continue;
             }
@@ -2069,7 +2114,7 @@ private:
             {
                 continue;
             }
-            const auto keywordPath = ChildPath(schemaPath, keyword);
+            const auto keywordPath = ChildPath(schemaPath, keyword.name);
             for (const auto& dependency : dependencies->as_object())
             {
                 if (ShouldStop())
@@ -2081,8 +2126,8 @@ private:
                     continue;
                 }
                 const auto dependencyPath = ChildPath(keywordPath, dependency.key());
-                if (keyword == "dependentRequired" ||
-                    (keyword == "dependencies" && dependency.value().is_array()))
+                if (keyword.name == "dependentRequired" ||
+                    (keyword.name == "dependencies" && dependency.value().is_array()))
                 {
                     for (const auto& required : dependency.value().as_array())
                     {
@@ -2438,8 +2483,8 @@ private:
         }
     }
 
-    void ValidateSizeKeyword(const JsonSchemaKeywords& schema, std::string_view keyword,
-                             std::size_t actual, bool minimum, std::string_view instancePath,
+    void ValidateSizeKeyword(const JsonSchemaKeywords& schema, Keyword keyword, std::size_t actual,
+                             bool minimum, std::string_view instancePath,
                              std::string_view schemaPath)
     {
         if (ShouldStop())
@@ -2453,20 +2498,20 @@ private:
         }
         if (!IsNonNegativeInteger(*constraint))
         {
-            AddError(instancePath, ChildPath(schemaPath, keyword),
-                     std::string(keyword) + " must be a non-negative integer");
+            AddError(instancePath, ChildPath(schemaPath, keyword.name),
+                     std::string(keyword.name) + " must be a non-negative integer");
             return;
         }
         const auto comparison = CompareNumbers(JsonValue(actual), *constraint);
         if ((minimum && comparison < 0) || (!minimum && comparison > 0))
         {
-            AddError(instancePath, ChildPath(schemaPath, keyword),
+            AddError(instancePath, ChildPath(schemaPath, keyword.name),
                      minimum ? "value has fewer elements than allowed"
                              : "value has more elements than allowed");
         }
     }
 
-    void ValidateNumberLimit(const JsonSchemaKeywords& schema, std::string_view keyword,
+    void ValidateNumberLimit(const JsonSchemaKeywords& schema, Keyword keyword,
                              const JsonValue& instance, std::string_view instancePath,
                              std::string_view schemaPath, bool maximum, bool exclusive)
     {
@@ -2481,21 +2526,22 @@ private:
         }
         if (!IsNumber(*limit))
         {
-            AddError(instancePath, ChildPath(schemaPath, keyword),
-                     std::string(keyword) + " must be a number");
+            AddError(instancePath, ChildPath(schemaPath, keyword.name),
+                     std::string(keyword.name) + " must be a number");
             return;
         }
         const auto comparison = CompareNumbers(instance, *limit);
         if (comparison == std::partial_ordering::unordered)
         {
-            AddError(instancePath, ChildPath(schemaPath, keyword), "numbers cannot be compared");
+            AddError(instancePath, ChildPath(schemaPath, keyword.name),
+                     "numbers cannot be compared");
             return;
         }
         const bool fails = maximum ? (exclusive ? comparison >= 0 : comparison > 0)
                                    : (exclusive ? comparison <= 0 : comparison < 0);
         if (fails)
         {
-            AddError(instancePath, ChildPath(schemaPath, keyword),
+            AddError(instancePath, ChildPath(schemaPath, keyword.name),
                      maximum ? "number is greater than the allowed maximum"
                              : "number is less than the allowed minimum");
         }
@@ -2535,7 +2581,7 @@ private:
     references.value().SetPatterns(std::move(patterns.value()));
     references.value().SetDivisors(compiler.TakeDivisors());
     references.value().SetEvaluationRequirements(compiler.Requirements());
-    references.value().ShareUniformProfile();
+    references.value().SetKeywordMasks(compiler.TakeKeywordMasks());
     return references;
 }
 

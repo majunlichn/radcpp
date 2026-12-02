@@ -16,7 +16,6 @@ struct JsonSchemaVocabularyProfile
     bool unevaluated = true;
 
     [[nodiscard]] bool IsKeywordEnabled(std::string_view keyword) const;
-    [[nodiscard]] bool operator==(const JsonSchemaVocabularyProfile&) const = default;
 };
 
 // Root and caller documents must outlive the resolver. Resolution is entirely offline.
