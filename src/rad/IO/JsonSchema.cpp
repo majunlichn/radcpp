@@ -2535,6 +2535,7 @@ private:
     references.value().SetPatterns(std::move(patterns.value()));
     references.value().SetDivisors(compiler.TakeDivisors());
     references.value().SetEvaluationRequirements(compiler.Requirements());
+    references.value().ShareUniformProfile();
     return references;
 }
 

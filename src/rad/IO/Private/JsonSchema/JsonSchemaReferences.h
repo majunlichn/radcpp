@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -83,6 +84,9 @@ public:
     [[nodiscard]] const Anchors* DynamicAnchors(std::string_view resourcePath) const;
     [[nodiscard]] JsonSchemaDialect Dialect() const;
     [[nodiscard]] const JsonSchemaVocabularyProfile* Profile(std::string_view schemaPath) const;
+    // When every indexed location has the same profile, Profile returns it without a lookup,
+    // including for unindexed paths. Call once compilation no longer needs missing-path results.
+    void ShareUniformProfile();
     [[nodiscard]] bool CachePropertyPaths(const JsonObject& properties, std::string_view path);
     [[nodiscard]] std::span<const std::string* const>
     PropertyPaths(const JsonObject& properties) const;
@@ -103,6 +107,7 @@ private:
     JsonSchemaStringMap<Anchors> m_dynamicAnchors;
     JsonSchemaDialect m_dialect = JsonSchemaDialect::Draft2020_12;
     JsonSchemaStringMap<JsonSchemaVocabularyProfile> m_profiles;
+    std::optional<JsonSchemaVocabularyProfile> m_uniformProfile;
     // In retained object iteration order; pointers refer to stable keys in m_profiles.
     using PropertyPathMap = std::unordered_map<const JsonObject*, std::vector<const std::string*>>;
     std::unique_ptr<PropertyPathMap> m_propertyPaths;
