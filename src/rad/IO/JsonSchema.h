@@ -200,7 +200,8 @@ struct JsonSchemaCompileOptions
 //   when optional (false); omitted vocabularies are disabled. An absent $vocabulary uses
 //   standard defaults. Unknown optional vocabularies are ignored; unsupported required ones fail.
 // - A schema's own $vocabulary does not change its keyword enablement. Compilation checks
-//   supported keyword definitions but does not automatically validate against the meta-schema.
+//   vocabulary declarations and supported keyword definitions but does not automatically validate
+//   against the meta-schema. Instance validation uses the compiled vocabulary profile.
 // - Draft 7 preserves its standard meta-schema's non-empty, unique enum requirement.
 //   Draft 2019-09 and 2020-12 allow empty enums and repeated values; empty enums reject all instances.
 //

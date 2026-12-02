@@ -370,37 +370,6 @@ template <typename SelectTarget>
     return Success(ReferenceTarget{target, *targetPath});
 }
 
-template <typename ReportError>
-void ValidateSchemaVocabulary(const JsonSchemaKeywords& schema, JsonSchemaDialect dialect,
-                              std::string_view schemaPath, ReportError reportError)
-{
-    if (dialect == JsonSchemaDialect::Draft7)
-    {
-        return;
-    }
-    const auto* vocabulary = schema.if_contains("$vocabulary");
-    if (vocabulary == nullptr)
-    {
-        return;
-    }
-    const auto keywordPath = ChildPath(schemaPath, "$vocabulary");
-    const auto parsed = detail::ParseJsonSchemaVocabularies(*vocabulary, dialect);
-    if (!parsed)
-    {
-        const auto& error = parsed.error();
-        const auto path = keywordPath + error.path;
-        if (error.kind == detail::JsonSchemaVocabularyErrorKind::UnsupportedRequired)
-        {
-            reportError(path, "required vocabulary is not supported: " + error.message,
-                        JsonSchemaCompileErrorCode::UnsupportedFeature);
-        }
-        else
-        {
-            reportError(path, error.message, JsonSchemaCompileErrorCode::InvalidSchema);
-        }
-    }
-}
-
 class JsonSchemaCompiler
 {
 public:
@@ -480,10 +449,30 @@ private:
 
     void ValidateVocabulary(const JsonSchemaKeywords& schema, std::string_view schemaPath)
     {
-        ValidateSchemaVocabulary(
-            schema, m_dialect, schemaPath,
-            [this](std::string_view path, std::string message, JsonSchemaCompileErrorCode code)
-            { AddError(path, std::move(message), code); });
+        if (m_dialect == JsonSchemaDialect::Draft7)
+        {
+            return;
+        }
+        const auto* vocabulary = schema.if_contains("$vocabulary");
+        if (vocabulary == nullptr)
+        {
+            return;
+        }
+        const auto parsed = detail::ParseJsonSchemaVocabularies(*vocabulary, m_dialect);
+        if (!parsed)
+        {
+            const auto& error = parsed.error();
+            const auto path = ChildPath(schemaPath, "$vocabulary") + error.path;
+            if (error.kind == detail::JsonSchemaVocabularyErrorKind::UnsupportedRequired)
+            {
+                AddError(path, "required vocabulary is not supported: " + error.message,
+                         JsonSchemaCompileErrorCode::UnsupportedFeature);
+            }
+            else
+            {
+                AddError(path, error.message);
+            }
+        }
     }
 
     void ValidateSchemaDefinition(const JsonValue& schema, std::string_view schemaPath,
@@ -1523,7 +1512,6 @@ private:
                                           target->path, depth + 1));
             }
         }
-        ValidateVocabulary(object, instancePath, schemaPath);
         ValidateType(object, instance, instancePath, schemaPath);
         ValidateEnumAndConst(object, instance, instancePath, schemaPath);
         ValidateCompositions(object, instance, instancePath, schemaPath, depth, evaluation);
@@ -1546,19 +1534,6 @@ private:
         }
         evaluation.valid = m_errorCount == errorsBefore && !ShouldStop();
         return evaluation;
-    }
-
-    void ValidateVocabulary(const JsonSchemaKeywords& schema, std::string_view instancePath,
-                            std::string_view schemaPath)
-    {
-        if (ShouldStop())
-        {
-            return;
-        }
-        ValidateSchemaVocabulary(schema, m_dialect, schemaPath,
-                                 [this, instancePath](std::string_view path, std::string message,
-                                                      JsonSchemaCompileErrorCode)
-                                 { AddError(instancePath, path, std::move(message)); });
     }
 
     void ValidateType(const JsonSchemaKeywords& schema, const JsonValue& instance,
