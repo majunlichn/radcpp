@@ -502,7 +502,7 @@ TEST(JsonSchema, ErrorDetails)
 TEST(JsonSchema, ReferencedPropertyDiagnostics)
 {
     const auto schema = rad::ParseJson(R"json({
-        "$ref": "#/$defs/record",
+        "properties": {"outer": {"$ref": "#/$defs/record"}},
         "$defs": {"record": {"properties": {"absent": true, "a/b~": false, "": false}}}
     })json");
     ASSERT_TRUE(schema);
@@ -510,13 +510,21 @@ TEST(JsonSchema, ReferencedPropertyDiagnostics)
     ASSERT_TRUE(compiled) << compiled.error().message;
 
     // Missing properties and instance insertion order must not shift schema locations.
-    const auto result = compiled.value().Validate(rad::JsonObject{{"", 1}, {"a/b~", 2}});
-    EXPECT_EQ(result.status, rad::JsonSchemaValidationStatus::Completed);
-    ASSERT_EQ(result.errors.size(), 2);
-    EXPECT_EQ(result.errors[0].instancePath, "/a~1b~0");
-    EXPECT_EQ(result.errors[0].schemaPath, "/$defs/record/properties/a~1b~0");
-    EXPECT_EQ(result.errors[1].instancePath, "/");
-    EXPECT_EQ(result.errors[1].schemaPath, "/$defs/record/properties/");
+    const rad::JsonObject instance{{"outer", rad::JsonObject{{"", 1}, {"a/b~", 2}}}};
+    for (const std::size_t maxErrors : {1U, 64U})
+    {
+        const auto result = compiled.value().Validate(instance, {.maxErrors = maxErrors});
+        EXPECT_EQ(result.status, maxErrors == 1 ? rad::JsonSchemaValidationStatus::MaxErrorsReached
+                                                : rad::JsonSchemaValidationStatus::Completed);
+        ASSERT_EQ(result.errors.size(), maxErrors == 1 ? 1U : 2U);
+        EXPECT_EQ(result.errors[0].instancePath, "/outer/a~1b~0");
+        EXPECT_EQ(result.errors[0].schemaPath, "/$defs/record/properties/a~1b~0");
+        if (maxErrors > 1)
+        {
+            EXPECT_EQ(result.errors[1].instancePath, "/outer/");
+            EXPECT_EQ(result.errors[1].schemaPath, "/$defs/record/properties/");
+        }
+    }
 }
 
 TEST(JsonSchema, ValidationStatusAndErrorLimits)

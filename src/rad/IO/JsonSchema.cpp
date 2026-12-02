@@ -1826,6 +1826,7 @@ private:
                     return;
                 }
                 auto path = paths.begin();
+                std::string propertyPath;
                 for (const auto& property : *properties)
                 {
                     if (ShouldStop())
@@ -1835,9 +1836,17 @@ private:
                     const auto found = instance.find(property.key());
                     if (found != instance.end())
                     {
-                        Validate(property.value(), found->value(),
-                                 ChildPath(instancePath, property.key()),
-                                 **path, depth + 1);
+                        if (propertyPath.empty())
+                        {
+                            propertyPath.reserve(instancePath.size() + 1 + property.key().size());
+                            propertyPath.append(instancePath);
+                        }
+                        else
+                        {
+                            propertyPath.resize(instancePath.size());
+                        }
+                        detail::AppendPathToken(propertyPath, property.key());
+                        Validate(property.value(), found->value(), propertyPath, **path, depth + 1);
                         if (m_evaluationRequirements.properties)
                         {
                             Evaluation::Mark(
