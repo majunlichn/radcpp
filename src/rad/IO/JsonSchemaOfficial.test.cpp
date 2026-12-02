@@ -54,19 +54,12 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
         {rad::JsonSchemaDialect::Draft2020_12, "draft2020-12"},
     };
 
-    std::size_t availableSuites = 0;
-    std::size_t executedCases = 0;
     for (const auto& suite : suites)
     {
         compileOptions.dialect = suite.dialect;
         const auto testsDirectory = suiteRoot / "tests" / suite.directory;
-        if (!std::filesystem::is_directory(testsDirectory))
-        {
-            GTEST_LOG_(WARNING) << "Schema tests not found under "
-                                << testsDirectory.string();
-            continue;
-        }
-        ++availableSuites;
+        ASSERT_TRUE(std::filesystem::is_directory(testsDirectory))
+            << "Required JSON Schema draft directory not found: " << testsDirectory.string();
         std::size_t suiteExecutedCases = 0;
         std::size_t suiteReferenceCases = 0;
         std::size_t failedCompileGroups = 0;
@@ -135,7 +128,6 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
                     const bool expected = test.at("valid").as_bool();
                     const auto result = compiled.value().Validate(test.at("data"));
                     ++suiteExecutedCases;
-                    ++executedCases;
                     if (referenceFile)
                     {
                         ++suiteReferenceCases;
@@ -168,10 +160,4 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
             suite.directory, suiteExecutedCases, suiteReferenceCases,
             failedCompileGroups);
     }
-
-    if (availableSuites == 0)
-    {
-        GTEST_SKIP() << "No supported schema test directories were found";
-    }
-    EXPECT_GT(executedCases, 0);
 }

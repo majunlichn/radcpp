@@ -34,7 +34,8 @@ A simple, practical C++20 foundational static library, exposed as the CMake targ
 - Requires CMake 3.25+, a C++20 compiler, and the dependencies in [vcpkg.json](vcpkg.json).
 - Set `VCPKG_ROOT` to use its toolchain automatically; the first configure installs dependencies.
 - Tests are enabled by default and download the official JSON Schema test suite during
-  configuration, requiring Git and network access.
+  configuration, requiring Git and network access. The official suite test requires the
+  Draft 7, 2019-09, and 2020-12 test directories; a missing draft fails the test.
 
 **Single-config** (Ninja, Unix Makefiles), from the repository root using Bash:
 
