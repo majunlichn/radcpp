@@ -994,58 +994,28 @@ const JsonSchemaVocabularyProfile* JsonSchemaReferences::Profile(std::string_vie
     return found == m_profiles.end() ? nullptr : &found->second;
 }
 
-void JsonSchemaReferences::SetKeywordMasks(KeywordMasks masks)
+const JsonSchemaReferences::IndexedSchema* JsonSchemaReferences::FindIndexedSchema(
+    std::string_view schemaPath) const
 {
-    m_keywordMasks = std::move(masks);
+    const auto found = m_profiles.find(schemaPath);
+    return found == m_profiles.end() ? nullptr : &*found;
 }
 
-const JsonSchemaKeywordMask* JsonSchemaReferences::FindKeywordMask(const JsonValue& schema) const
+void JsonSchemaReferences::SetSchemaNodes(SchemaNodes nodes)
 {
-    const auto found = m_keywordMasks.find(&schema);
-    return found == m_keywordMasks.end() ? nullptr : &found->second;
+    m_schemaNodes = std::move(nodes);
+}
+
+const JsonSchemaReferences::SchemaNode* JsonSchemaReferences::FindSchemaNode(
+    const JsonValue& schema) const
+{
+    const auto found = m_schemaNodes.find(&schema);
+    return found == m_schemaNodes.end() ? nullptr : &found->second;
 }
 
 void JsonSchemaReferences::SetPatterns(Patterns patterns)
 {
     m_patterns = std::move(patterns);
-}
-
-bool JsonSchemaReferences::CachePropertyPaths(const JsonObject& properties, std::string_view path)
-{
-    if (properties.empty())
-    {
-        return true;
-    }
-    if (!m_propertyPaths)
-    {
-        m_propertyPaths = std::make_unique<PropertyPathMap>();
-    }
-    auto& paths = (*m_propertyPaths)[&properties];
-    paths.reserve(properties.size());
-    for (const auto& property : properties)
-    {
-        const auto found = m_profiles.find(ChildPath(path, property.key()));
-        if (found == m_profiles.end())
-        {
-            return false;
-        }
-        paths.push_back(&found->first);
-    }
-    return true;
-}
-
-std::span<const std::string* const>
-JsonSchemaReferences::PropertyPaths(const JsonObject& properties) const
-{
-    if (m_propertyPaths)
-    {
-        const auto found = m_propertyPaths->find(&properties);
-        if (found != m_propertyPaths->end())
-        {
-            return found->second;
-        }
-    }
-    return {};
 }
 
 const JsonSchemaRegex* JsonSchemaReferences::FindPattern(std::string_view schemaPath) const

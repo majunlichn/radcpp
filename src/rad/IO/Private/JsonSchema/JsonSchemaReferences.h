@@ -10,7 +10,6 @@
 
 #include <cstddef>
 #include <functional>
-#include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -63,8 +62,18 @@ public:
     };
 
     using Divisors = std::vector<Divisor>;
-    // Keyed by schema objects in the retained documents.
-    using KeywordMasks = boost::unordered_flat_map<const JsonValue*, JsonSchemaKeywordMask>;
+    // A reference index entry; its key is the schema location's stable internal path.
+    using IndexedSchema = JsonSchemaStringMap<JsonSchemaVocabularyProfile>::value_type;
+
+    // A checked schema: its indexed path and the keywords its vocabulary profile enables.
+    struct SchemaNode
+    {
+        const std::string* path = nullptr;
+        JsonSchemaKeywordMask keywords = 0;
+    };
+
+    // Keyed by boolean and object schemas in the retained documents.
+    using SchemaNodes = boost::unordered_flat_map<const JsonValue*, SchemaNode>;
 
     // Conservative across checked schemas, including reference and dynamic-anchor targets.
     struct EvaluationRequirements
@@ -88,13 +97,10 @@ public:
     [[nodiscard]] const Anchors* DynamicAnchors(std::string_view resourcePath) const;
     [[nodiscard]] JsonSchemaDialect Dialect() const;
     [[nodiscard]] const JsonSchemaVocabularyProfile* Profile(std::string_view schemaPath) const;
-    void SetKeywordMasks(KeywordMasks masks);
-    // Keywords present in a checked schema object and enabled by its vocabulary profile.
-    // Null for schema objects that compilation did not check.
-    [[nodiscard]] const JsonSchemaKeywordMask* FindKeywordMask(const JsonValue& schema) const;
-    [[nodiscard]] bool CachePropertyPaths(const JsonObject& properties, std::string_view path);
-    [[nodiscard]] std::span<const std::string* const>
-    PropertyPaths(const JsonObject& properties) const;
+    [[nodiscard]] const IndexedSchema* FindIndexedSchema(std::string_view schemaPath) const;
+    void SetSchemaNodes(SchemaNodes nodes);
+    // Null for schemas that compilation did not check.
+    [[nodiscard]] const SchemaNode* FindSchemaNode(const JsonValue& schema) const;
     [[nodiscard]] const JsonSchemaCompileError* ProfileError(std::string_view schemaPath) const;
     void SetPatterns(Patterns patterns);
     [[nodiscard]] const JsonSchemaRegex* FindPattern(std::string_view schemaPath) const;
@@ -112,10 +118,8 @@ private:
     JsonSchemaStringMap<Anchors> m_dynamicAnchors;
     JsonSchemaDialect m_dialect = JsonSchemaDialect::Draft2020_12;
     JsonSchemaStringMap<JsonSchemaVocabularyProfile> m_profiles;
-    KeywordMasks m_keywordMasks;
-    // In retained object iteration order; pointers refer to stable keys in m_profiles.
-    using PropertyPathMap = std::unordered_map<const JsonObject*, std::vector<const std::string*>>;
-    std::unique_ptr<PropertyPathMap> m_propertyPaths;
+    // Node paths refer to stable keys in m_profiles.
+    SchemaNodes m_schemaNodes;
     JsonSchemaStringMap<JsonSchemaCompileError> m_profileErrors;
     Patterns m_patterns;
     // Sorted by the addresses of multipleOf values in the retained documents.
