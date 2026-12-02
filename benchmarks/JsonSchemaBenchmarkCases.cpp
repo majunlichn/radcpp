@@ -212,6 +212,20 @@ void AddPair(JsonSchemaBenchmarkCase& testCase, JsonValue valid, JsonValue inval
     return testCase;
 }
 
+[[nodiscard]] JsonSchemaBenchmarkCase MakeRequiredProperties()
+{
+    auto testCase = MakeCase("required_properties_1024", R"json({
+        "properties": {"batch/records": {"items": {"required": ["id", "a/b", "x~y"]}}}
+    })json");
+    testCase.corpora[1].expectedErrors = 2;
+    JsonArray records(1024, JsonObject{{"id", 1}, {"a/b", true}, {"x~y", false}});
+    JsonValue valid = JsonObject{{"batch/records", std::move(records)}};
+    auto invalid = valid;
+    invalid.as_object().at("batch/records").as_array().back() = JsonObject{{"id", 1}};
+    AddPair(testCase, std::move(valid), std::move(invalid));
+    return testCase;
+}
+
 [[nodiscard]] JsonSchemaBenchmarkCase MakeEventBatch()
 {
     auto testCase = MakeCase("event_batch", R"json({
@@ -590,7 +604,7 @@ std::vector<JsonSchemaBenchmarkCase> MakeJsonSchemaBenchmarkCases()
 {
     return {MakeServiceConfig(), MakeOrder(),                  MakeTelemetry(32),
             MakeTelemetry(1024), MakeTelemetry(1024, true),     MakeEventBatch(),
-            MakeMetricLabels(),  MakeUniqueIds(32),             MakeUniqueIds(1024),
+            MakeRequiredProperties(), MakeMetricLabels(), MakeUniqueIds(32), MakeUniqueIds(1024),
             MakeMetricLabelBatch("metric_label_batch"),
             MakeMetricLabelBatch("metric_label_batch_unevaluated", "unevaluatedProperties"),
             MakeMetricLabelBatch("metric_label_batch_additional", "additionalProperties"),
