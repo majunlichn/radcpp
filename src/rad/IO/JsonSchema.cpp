@@ -1090,14 +1090,23 @@ private:
             locations[index] = true;
         }
 
-        void Merge(const Evaluation& other)
+        void Merge(Evaluation&& other)
         {
             if (!other.valid)
             {
                 return;
             }
-            const auto merge = [](std::vector<bool>& target, const std::vector<bool>& source)
+            const auto merge = [](std::vector<bool>& target, std::vector<bool>& source)
             {
+                if (source.empty())
+                {
+                    return;
+                }
+                if (target.empty())
+                {
+                    target = std::move(source);
+                    return;
+                }
                 if (target.size() < source.size())
                 {
                     target.resize(source.size(), false);
@@ -1456,13 +1465,13 @@ private:
                 evaluation.valid = false;
                 return evaluation;
             }
-            const auto referenced = Validate(*target->schema, instance, instancePath,
-                                              target->path, depth + 1);
-            evaluation.Merge(referenced);
+            auto referenced = Validate(*target->schema, instance, instancePath,
+                                       target->path, depth + 1);
             if (m_dialect == JsonSchemaDialect::Draft7)
             {
                 return referenced;
             }
+            evaluation.Merge(std::move(referenced));
         }
         if (ShouldStop())
         {
@@ -1643,13 +1652,13 @@ private:
                     {
                         return;
                     }
-                    const auto branch = Validate(allOf->as_array()[index], instance, instancePath,
-                                                 ChildPath(keywordPath, std::to_string(index)),
-                                                 depth + 1);
-                    combined.Merge(branch);
+                    auto branch = Validate(allOf->as_array()[index], instance, instancePath,
+                                           ChildPath(keywordPath, std::to_string(index)),
+                                           depth + 1);
                     combined.valid = combined.valid && branch.valid;
+                    combined.Merge(std::move(branch));
                 }
-                evaluation.Merge(combined);
+                evaluation.Merge(std::move(combined));
             }
         }
 
@@ -1683,15 +1692,15 @@ private:
         }
         if (const auto* condition = schema.if_contains("if"))
         {
-            const auto matches =
+            auto matches =
                 EvaluateBranch(*condition, instance, instancePath,
                               ChildPath(schemaPath, "if"), depth + 1);
             if (!matches)
             {
                 return;
             }
-            evaluation.Merge(*matches);
             const std::string_view keyword = matches->valid ? "then" : "else";
+            evaluation.Merge(std::move(*matches));
             if (const auto* branch = schema.if_contains(keyword))
             {
                 evaluation.Merge(Validate(*branch, instance, instancePath,
@@ -1727,7 +1736,7 @@ private:
         Evaluation combined;
         for (std::size_t index = 0; index < alternatives->as_array().size(); ++index)
         {
-            const auto branchMatches =
+            auto branchMatches =
                 EvaluateBranch(alternatives->as_array()[index], instance, instancePath,
                               ChildPath(keywordPath, std::to_string(index)), depth + 1);
             if (!branchMatches)
@@ -1737,7 +1746,7 @@ private:
             if (branchMatches->valid)
             {
                 ++matches;
-                combined.Merge(*branchMatches);
+                combined.Merge(std::move(*branchMatches));
             }
         }
         if ((!exactlyOne && matches == 0) || (exactlyOne && matches != 1))
@@ -1748,7 +1757,7 @@ private:
         }
         else
         {
-            evaluation.Merge(combined);
+            evaluation.Merge(std::move(combined));
         }
     }
 
@@ -1860,7 +1869,7 @@ private:
                 }
             }
             propertiesEvaluation.valid = m_errorCount == errorsBefore;
-            evaluation.Merge(propertiesEvaluation);
+            evaluation.Merge(std::move(propertiesEvaluation));
         }
 
         if (ShouldStop())
@@ -1940,7 +1949,7 @@ private:
                 }
             }
             patternsEvaluation.valid = m_errorCount == errorsBefore;
-            evaluation.Merge(patternsEvaluation);
+            evaluation.Merge(std::move(patternsEvaluation));
         }
 
         if (ShouldStop())
@@ -1997,7 +2006,7 @@ private:
                          keywordPath, depth + 1);
             }
             additionalEvaluation.valid = m_errorCount == errorsBefore;
-            evaluation.Merge(additionalEvaluation);
+            evaluation.Merge(std::move(additionalEvaluation));
         }
 
         ValidateDependencies(schema, instanceValue, instancePath, schemaPath, depth, evaluation);
@@ -2028,7 +2037,7 @@ private:
                     ++index;
                 }
                 unevaluatedEvaluation.valid = m_errorCount == errorsBefore;
-                evaluation.Merge(unevaluatedEvaluation);
+                evaluation.Merge(std::move(unevaluatedEvaluation));
             }
         }
     }
@@ -2121,7 +2130,7 @@ private:
             }
         }
         tupleEvaluation.valid = m_errorCount == errorsBefore;
-        evaluation.Merge(tupleEvaluation);
+        evaluation.Merge(std::move(tupleEvaluation));
         return count;
     }
 
@@ -2210,7 +2219,7 @@ private:
                         }
                     }
                     additionalEvaluation.valid = m_errorCount == errorsBefore;
-                    evaluation.Merge(additionalEvaluation);
+                    evaluation.Merge(std::move(additionalEvaluation));
                 }
             }
             else
@@ -2232,7 +2241,7 @@ private:
                     }
                 }
                 itemsEvaluation.valid = m_errorCount == errorsBefore;
-                evaluation.Merge(itemsEvaluation);
+                evaluation.Merge(std::move(itemsEvaluation));
             }
         }
 
@@ -2263,7 +2272,7 @@ private:
                     }
                 }
                 unevaluatedEvaluation.valid = m_errorCount == errorsBefore;
-                evaluation.Merge(unevaluatedEvaluation);
+                evaluation.Merge(std::move(unevaluatedEvaluation));
             }
         }
     }
@@ -2327,7 +2336,7 @@ private:
         }
         else if (m_dialect == JsonSchemaDialect::Draft2020_12)
         {
-            evaluation.Merge(containsEvaluation);
+            evaluation.Merge(std::move(containsEvaluation));
         }
     }
 
