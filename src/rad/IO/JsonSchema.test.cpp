@@ -499,6 +499,26 @@ TEST(JsonSchema, ErrorDetails)
     EXPECT_EQ(result.errors[1].schemaPath, validationError.schemaPath);
 }
 
+TEST(JsonSchema, ReferencedPropertyDiagnostics)
+{
+    const auto schema = rad::ParseJson(R"json({
+        "$ref": "#/$defs/record",
+        "$defs": {"record": {"properties": {"absent": true, "a/b~": false, "": false}}}
+    })json");
+    ASSERT_TRUE(schema);
+    const auto compiled = rad::JsonSchema::Compile(MakeJsonDocument(schema.value()));
+    ASSERT_TRUE(compiled) << compiled.error().message;
+
+    // Missing properties and instance insertion order must not shift schema locations.
+    const auto result = compiled.value().Validate(rad::JsonObject{{"", 1}, {"a/b~", 2}});
+    EXPECT_EQ(result.status, rad::JsonSchemaValidationStatus::Completed);
+    ASSERT_EQ(result.errors.size(), 2);
+    EXPECT_EQ(result.errors[0].instancePath, "/a~1b~0");
+    EXPECT_EQ(result.errors[0].schemaPath, "/$defs/record/properties/a~1b~0");
+    EXPECT_EQ(result.errors[1].instancePath, "/");
+    EXPECT_EQ(result.errors[1].schemaPath, "/$defs/record/properties/");
+}
+
 TEST(JsonSchema, ValidationStatusAndErrorLimits)
 {
     rad::JsonSchemaValidationResult empty;

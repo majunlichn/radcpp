@@ -378,7 +378,7 @@ template <typename SelectTarget>
 class JsonSchemaCompiler
 {
 public:
-    JsonSchemaCompiler(const detail::JsonSchemaReferences& references, std::size_t maxDepth) :
+    JsonSchemaCompiler(detail::JsonSchemaReferences& references, std::size_t maxDepth) :
         m_dialect(references.Dialect()),
         m_maxDepth(maxDepth),
         m_rootSchema(references.Documents()),
@@ -786,6 +786,11 @@ private:
                                              ChildPath(propertiesPath, property.key()),
                                              depth + 1);
                 }
+                if (!m_compileError &&
+                    !m_references.CachePropertyPaths(properties->as_object(), propertiesPath))
+                {
+                    AddError(propertiesPath, "compiled property schema path does not exist");
+                }
             }
         }
 
@@ -1027,7 +1032,7 @@ private:
     JsonSchemaDialect m_dialect;
     std::size_t m_maxDepth;
     const std::vector<Ref<const JsonDocument>>& m_rootSchema;
-    const detail::JsonSchemaReferences& m_references;
+    detail::JsonSchemaReferences& m_references;
     std::optional<JsonSchemaCompileError> m_compileError;
     std::unordered_set<const JsonValue*> m_checkedSchemas;
     std::vector<std::string> m_checkedResources;
@@ -1804,14 +1809,23 @@ private:
         {
             const auto errorsBefore = m_errorCount;
             Evaluation propertiesEvaluation;
-            const auto keywordPath = ChildPath(schemaPath, "properties");
             if (!propertiesValue->is_object())
             {
-                AddError(instancePath, keywordPath, "properties must be an object");
+                AddError(instancePath, ChildPath(schemaPath, "properties"),
+                         "properties must be an object");
             }
             else
             {
                 properties = &propertiesValue->as_object();
+                const auto paths = m_references.PropertyPaths(*properties);
+                if (paths.size() != properties->size())
+                {
+                    AddEvaluationError(JsonSchemaValidationStatus::InternalError, instancePath,
+                                       ChildPath(schemaPath, "properties"),
+                                       "compiled property schema paths do not exist");
+                    return;
+                }
+                auto path = paths.begin();
                 for (const auto& property : *properties)
                 {
                     if (ShouldStop())
@@ -1823,8 +1837,7 @@ private:
                     {
                         Validate(property.value(), found->value(),
                                  ChildPath(instancePath, property.key()),
-                                 ChildPath(keywordPath, property.key()),
-                                 depth + 1);
+                                 **path, depth + 1);
                         if (m_evaluationRequirements.properties)
                         {
                             Evaluation::Mark(
@@ -1832,6 +1845,7 @@ private:
                                 static_cast<std::size_t>(std::distance(instance.begin(), found)));
                         }
                     }
+                    ++path;
                 }
             }
             propertiesEvaluation.valid = m_errorCount == errorsBefore;

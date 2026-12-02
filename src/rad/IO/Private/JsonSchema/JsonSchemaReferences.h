@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -82,6 +83,9 @@ public:
     [[nodiscard]] const Anchors* DynamicAnchors(std::string_view resourcePath) const;
     [[nodiscard]] JsonSchemaDialect Dialect() const;
     [[nodiscard]] const JsonSchemaVocabularyProfile* Profile(std::string_view schemaPath) const;
+    [[nodiscard]] bool CachePropertyPaths(const JsonObject& properties, std::string_view path);
+    [[nodiscard]] std::span<const std::string* const>
+    PropertyPaths(const JsonObject& properties) const;
     [[nodiscard]] const JsonSchemaCompileError* ProfileError(std::string_view schemaPath) const;
     void SetPatterns(Patterns patterns);
     [[nodiscard]] const JsonSchemaRegex* FindPattern(std::string_view schemaPath) const;
@@ -99,6 +103,9 @@ private:
     JsonSchemaStringMap<Anchors> m_dynamicAnchors;
     JsonSchemaDialect m_dialect = JsonSchemaDialect::Draft2020_12;
     JsonSchemaStringMap<JsonSchemaVocabularyProfile> m_profiles;
+    // In retained object iteration order; pointers refer to stable keys in m_profiles.
+    using PropertyPathMap = std::unordered_map<const JsonObject*, std::vector<const std::string*>>;
+    std::unique_ptr<PropertyPathMap> m_propertyPaths;
     JsonSchemaStringMap<JsonSchemaCompileError> m_profileErrors;
     Patterns m_patterns;
     // Sorted by the addresses of multipleOf values in the retained documents.

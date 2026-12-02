@@ -999,6 +999,44 @@ void JsonSchemaReferences::SetPatterns(Patterns patterns)
     m_patterns = std::move(patterns);
 }
 
+bool JsonSchemaReferences::CachePropertyPaths(const JsonObject& properties, std::string_view path)
+{
+    if (properties.empty())
+    {
+        return true;
+    }
+    if (!m_propertyPaths)
+    {
+        m_propertyPaths = std::make_unique<PropertyPathMap>();
+    }
+    auto& paths = (*m_propertyPaths)[&properties];
+    paths.reserve(properties.size());
+    for (const auto& property : properties)
+    {
+        const auto found = m_profiles.find(ChildPath(path, property.key()));
+        if (found == m_profiles.end())
+        {
+            return false;
+        }
+        paths.push_back(&found->first);
+    }
+    return true;
+}
+
+std::span<const std::string* const>
+JsonSchemaReferences::PropertyPaths(const JsonObject& properties) const
+{
+    if (m_propertyPaths)
+    {
+        const auto found = m_propertyPaths->find(&properties);
+        if (found != m_propertyPaths->end())
+        {
+            return found->second;
+        }
+    }
+    return {};
+}
+
 const JsonSchemaRegex* JsonSchemaReferences::FindPattern(std::string_view schemaPath) const
 {
     const auto found = m_patterns.find(schemaPath);
