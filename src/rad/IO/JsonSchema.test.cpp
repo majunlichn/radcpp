@@ -1412,6 +1412,36 @@ TEST(JsonSchema, UnevaluatedItemsDiagnostics)
     EXPECT_TRUE(olderDraft.value().Validate(rad::JsonArray{1, "ignored"}));
 }
 
+TEST(JsonSchema, AdditionalPropertiesEvaluationDepth)
+{
+    const rad::JsonValue instance = rad::JsonObject{{"x/~", 1}};
+    for (const rad::JsonValue& additional : {rad::JsonValue(true), rad::JsonValue(false),
+                                             rad::JsonValue(rad::JsonObject{})})
+    {
+        SCOPED_TRACE(rad::PrettyJson(additional));
+        const auto compiled = rad::JsonSchema::Compile(
+            MakeJsonDocument(rad::JsonObject{{"additionalProperties", additional}}));
+        ASSERT_TRUE(compiled) << compiled.error().message;
+
+        {
+            // Only an actual additional property requires a child evaluation.
+            const rad::JsonSchemaValidationOptions options{.maxEvaluationDepth = 0};
+            EXPECT_TRUE(compiled.value().Validate(rad::JsonObject{}, options));
+            const auto limited = compiled.value().Validate(instance, options);
+            EXPECT_EQ(limited.status, rad::JsonSchemaValidationStatus::DepthLimitExceeded);
+            ASSERT_EQ(limited.errors.size(), 1);
+            EXPECT_EQ(limited.errors[0].instancePath, "/x~1~0");
+            EXPECT_EQ(limited.errors[0].schemaPath, "/additionalProperties");
+        }
+        {
+            // With one child level available, the subschema decides validity.
+            const auto result = compiled.value().Validate(instance, {.maxEvaluationDepth = 1});
+            EXPECT_EQ(result.status, rad::JsonSchemaValidationStatus::Completed);
+            EXPECT_EQ(static_cast<bool>(result), !additional.is_bool() || additional.as_bool());
+        }
+    }
+}
+
 TEST(JsonSchema, AdditionalPropertiesWithoutUnevaluated)
 {
     const auto schema = rad::ParseJson(R"json({

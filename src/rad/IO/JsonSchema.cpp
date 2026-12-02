@@ -1986,20 +1986,8 @@ private:
                 {
                     Evaluation::Mark(additionalEvaluation.properties, index - 1);
                 }
-                const auto propertyPath = ChildPath(instancePath, property.key());
-                if (additional->is_bool())
-                {
-                    if (!additional->as_bool())
-                    {
-                        AddError(propertyPath, keywordPath,
-                                 "additional property is not allowed");
-                    }
-                }
-                else
-                {
-                    Validate(*additional, property.value(), propertyPath, keywordPath,
-                             depth + 1);
-                }
+                Validate(*additional, property.value(), ChildPath(instancePath, property.key()),
+                         keywordPath, depth + 1);
             }
             additionalEvaluation.valid = m_errorCount == errorsBefore;
             evaluation.Merge(additionalEvaluation);
