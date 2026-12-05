@@ -117,15 +117,15 @@ void PrintHelp()
     if (!result)
     {
         const auto& error = result.error();
-        throw std::runtime_error(testCase.name + ": compilation failed at " + error.schemaPath +
-                                 ": " + error.message);
+        throw std::runtime_error(
+            testCase.name + ": compilation failed at " + error.schemaPath + ": " + error.message);
     }
     return std::move(result).value();
 }
 
-void CheckValidation(const JsonSchemaBenchmarkCase& testCase,
-                     const JsonSchemaBenchmarkCorpus& corpus,
-                     const rad::JsonSchemaValidationResult& result, std::size_t maxErrors)
+void CheckValidation(
+    const JsonSchemaBenchmarkCase& testCase, const JsonSchemaBenchmarkCorpus& corpus,
+    const rad::JsonSchemaValidationResult& result, std::size_t maxErrors)
 {
     const auto expectedStatus = corpus.expectedErrors >= maxErrors
                                     ? rad::JsonSchemaValidationStatus::MaxErrorsReached
@@ -180,8 +180,9 @@ void WriteCsvText(std::ostream& output, std::string_view text)
 }
 
 template <typename Batch>
-void Run(std::ostream& csv, const Options& options, const JsonSchemaBenchmarkCase& testCase,
-         std::string_view phase, std::string_view corpus, std::size_t maxErrors, Batch batch)
+void Run(
+    std::ostream& csv, const Options& options, const JsonSchemaBenchmarkCase& testCase,
+    std::string_view phase, std::string_view corpus, std::size_t maxErrors, Batch batch)
 {
     std::uint64_t iterations = 1;
     const auto target = std::chrono::milliseconds(options.minTimeMs);
@@ -225,8 +226,9 @@ void Run(std::ostream& csv, const Options& options, const JsonSchemaBenchmarkCas
 int RunBenchmark(const Options& options)
 {
     auto cases = benchmark::MakeJsonSchemaBenchmarkCases();
-    std::erase_if(cases, [&options](const auto& testCase)
-                  { return testCase.name.find(options.filter) == std::string::npos; });
+    std::erase_if(
+        cases, [&options](const auto& testCase)
+        { return testCase.name.find(options.filter) == std::string::npos; });
     if (cases.empty())
     {
         throw std::runtime_error("No benchmark cases match filter: " + options.filter);
@@ -268,8 +270,8 @@ int RunBenchmark(const Options& options)
                 validation.maxErrors = maxErrors;
                 for (const auto& instance : corpus.instances)
                 {
-                    CheckValidation(testCase, corpus, schema.Validate(instance, validation),
-                                    maxErrors);
+                    CheckValidation(
+                        testCase, corpus, schema.Validate(instance, validation), maxErrors);
                 }
             }
         }

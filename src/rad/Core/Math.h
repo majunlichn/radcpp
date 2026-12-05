@@ -22,67 +22,130 @@ template <FloatingPoint T>
 inline constexpr T HalfPi = Pi<T> / T{2};
 
 template <FloatingPoint T>
-[[nodiscard]] T Sin(T value) { return std::sin(value); }
+[[nodiscard]] T Sin(T value)
+{
+    return std::sin(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Cos(T value) { return std::cos(value); }
+[[nodiscard]] T Cos(T value)
+{
+    return std::cos(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Tan(T value) { return std::tan(value); }
+[[nodiscard]] T Tan(T value)
+{
+    return std::tan(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Asin(T value) { return std::asin(value); }
+[[nodiscard]] T Asin(T value)
+{
+    return std::asin(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Acos(T value) { return std::acos(value); }
+[[nodiscard]] T Acos(T value)
+{
+    return std::acos(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Atan(T value) { return std::atan(value); }
+[[nodiscard]] T Atan(T value)
+{
+    return std::atan(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Atan2(T y, T x) { return std::atan2(y, x); }
+[[nodiscard]] T Atan2(T y, T x)
+{
+    return std::atan2(y, x);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Sinh(T value) { return std::sinh(value); }
+[[nodiscard]] T Sinh(T value)
+{
+    return std::sinh(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Cosh(T value) { return std::cosh(value); }
+[[nodiscard]] T Cosh(T value)
+{
+    return std::cosh(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Tanh(T value) { return std::tanh(value); }
+[[nodiscard]] T Tanh(T value)
+{
+    return std::tanh(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Asinh(T value) { return std::asinh(value); }
+[[nodiscard]] T Asinh(T value)
+{
+    return std::asinh(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Acosh(T value) { return std::acosh(value); }
+[[nodiscard]] T Acosh(T value)
+{
+    return std::acosh(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Atanh(T value) { return std::atanh(value); }
+[[nodiscard]] T Atanh(T value)
+{
+    return std::atanh(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Pow(T base, T exponent) { return std::pow(base, exponent); }
+[[nodiscard]] T Pow(T base, T exponent)
+{
+    return std::pow(base, exponent);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Exp(T value) { return std::exp(value); }
+[[nodiscard]] T Exp(T value)
+{
+    return std::exp(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Log(T value) { return std::log(value); }
+[[nodiscard]] T Log(T value)
+{
+    return std::log(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Exp2(T value) { return std::exp2(value); }
+[[nodiscard]] T Exp2(T value)
+{
+    return std::exp2(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Log2(T value) { return std::log2(value); }
+[[nodiscard]] T Log2(T value)
+{
+    return std::log2(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Log10(T value) { return std::log10(value); }
+[[nodiscard]] T Log10(T value)
+{
+    return std::log10(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Sqrt(T value) { return std::sqrt(value); }
+[[nodiscard]] T Sqrt(T value)
+{
+    return std::sqrt(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Rsqrt(T value) { return T{1} / std::sqrt(value); }
+[[nodiscard]] T Rsqrt(T value)
+{
+    return T{1} / std::sqrt(value);
+}
 
 template <FloatingPoint T>
 [[nodiscard]] constexpr T Abs(T value) noexcept
@@ -97,13 +160,22 @@ template <FloatingPoint T>
 }
 
 template <FloatingPoint T>
-[[nodiscard]] T Floor(T value) { return std::floor(value); }
+[[nodiscard]] T Floor(T value)
+{
+    return std::floor(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Trunc(T value) { return std::trunc(value); }
+[[nodiscard]] T Trunc(T value)
+{
+    return std::trunc(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Round(T value) { return std::round(value); }
+[[nodiscard]] T Round(T value)
+{
+    return std::round(value);
+}
 
 template <FloatingPoint T>
 [[nodiscard]] T RoundEven(T value)
@@ -122,13 +194,22 @@ template <FloatingPoint T>
 }
 
 template <FloatingPoint T>
-[[nodiscard]] T Ceil(T value) { return std::ceil(value); }
+[[nodiscard]] T Ceil(T value)
+{
+    return std::ceil(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Fract(T value) { return value - std::floor(value); }
+[[nodiscard]] T Fract(T value)
+{
+    return value - std::floor(value);
+}
 
 template <FloatingPoint T>
-[[nodiscard]] T Mod(T x, T y) { return x - y * std::floor(x / y); }
+[[nodiscard]] T Mod(T x, T y)
+{
+    return x - y * std::floor(x / y);
+}
 
 template <FloatingPoint T>
 [[nodiscard]] T Modf(T value, T& integralPart)
@@ -208,7 +289,10 @@ template <FloatingPoint T>
 }
 
 template <FloatingPoint T>
-[[nodiscard]] T Fma(T a, T b, T c) { return std::fma(a, b, c); }
+[[nodiscard]] T Fma(T a, T b, T c)
+{
+    return std::fma(a, b, c);
+}
 
 template <FloatingPoint T>
 [[nodiscard]] T Frexp(T value, int& exponent)
@@ -217,7 +301,10 @@ template <FloatingPoint T>
 }
 
 template <FloatingPoint T>
-[[nodiscard]] T Ldexp(T value, int exponent) { return std::ldexp(value, exponent); }
+[[nodiscard]] T Ldexp(T value, int exponent)
+{
+    return std::ldexp(value, exponent);
+}
 
 template <FloatingPoint T>
 [[nodiscard]] constexpr T Radians(T degrees) noexcept
@@ -254,14 +341,14 @@ template <std::unsigned_integral T, FloatingPoint F>
     return static_cast<T>(scaled + ComputeType{0.5});
 }
 
-[[nodiscard]] constexpr std::uint8_t QuantizeUnorm8(float value, float minimum,
-                                                    float maximum) noexcept
+[[nodiscard]] constexpr std::uint8_t QuantizeUnorm8(
+    float value, float minimum, float maximum) noexcept
 {
     return QuantizeUnorm<std::uint8_t>(value, minimum, maximum);
 }
 
-[[nodiscard]] constexpr std::uint16_t QuantizeUnorm16(float value, float minimum,
-                                                      float maximum) noexcept
+[[nodiscard]] constexpr std::uint16_t QuantizeUnorm16(
+    float value, float minimum, float maximum) noexcept
 {
     return QuantizeUnorm<std::uint16_t>(value, minimum, maximum);
 }
@@ -301,8 +388,8 @@ template <std::signed_integral T, FloatingPoint F>
 
     using ComputeType = std::conditional_t<
         (std::numeric_limits<F>::digits >= std::numeric_limits<T>::digits), F, double>;
-    const ComputeType scaled = static_cast<ComputeType>(normalized) *
-                               static_cast<ComputeType>(maxMagnitude);
+    const ComputeType scaled =
+        static_cast<ComputeType>(normalized) * static_cast<ComputeType>(maxMagnitude);
     return static_cast<T>(
         scaled < ComputeType{0} ? scaled - ComputeType{0.5} : scaled + ComputeType{0.5});
 }
@@ -310,8 +397,7 @@ template <std::signed_integral T, FloatingPoint F>
 template <std::signed_integral T, FloatingPoint F = float>
 [[nodiscard]] constexpr F DequantizeSnorm(T value) noexcept
 {
-    const F normalized =
-        static_cast<F>(value) / static_cast<F>(std::numeric_limits<T>::max());
+    const F normalized = static_cast<F>(value) / static_cast<F>(std::numeric_limits<T>::max());
     return Max(normalized, F{-1});
 }
 

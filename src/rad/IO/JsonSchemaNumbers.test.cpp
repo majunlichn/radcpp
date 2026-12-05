@@ -29,8 +29,9 @@ TEST(JsonSchemaNumbers, NonFiniteInstances)
     };
     const std::string rootUri = "https://example.com/root.json";
     rad::JsonSchemaCompileOptions compileOptions;
-    for (const auto dialect : {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
-                               rad::JsonSchemaDialect::Draft2020_12})
+    for (const auto dialect :
+         {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
+          rad::JsonSchemaDialect::Draft2020_12})
     {
         compileOptions.dialect = dialect;
         for (const auto& schema : schemas)
@@ -55,9 +56,9 @@ TEST(JsonSchemaNumbers, NonFiniteInstances)
         const auto permissive =
             rad::JsonSchema::Compile(MakeJsonDocument(true, rootUri), compileOptions);
         ASSERT_TRUE(permissive);
-        const rad::JsonValue nested =
-            rad::JsonObject{{"x/~", rad::JsonArray{1, std::numeric_limits<double>::quiet_NaN()}},
-                            {"other", std::numeric_limits<double>::infinity()}};
+        const rad::JsonValue nested = rad::JsonObject{
+            {"x/~", rad::JsonArray{1, std::numeric_limits<double>::quiet_NaN()}},
+            {"other", std::numeric_limits<double>::infinity()}};
         for (const std::size_t maxErrors : {0U, 1U, 2U, 64U})
         {
             rad::JsonSchemaValidationOptions options;
@@ -66,9 +67,9 @@ TEST(JsonSchemaNumbers, NonFiniteInstances)
             const auto result = permissive.value().Validate(nested, options);
             EXPECT_FALSE(result);
             ASSERT_EQ(result.errors.size(), maxErrors <= 1 ? 1 : 2);
-            EXPECT_EQ(result.status, maxErrors <= 2
-                                         ? rad::JsonSchemaValidationStatus::MaxErrorsReached
-                                         : rad::JsonSchemaValidationStatus::Completed);
+            EXPECT_EQ(
+                result.status, maxErrors <= 2 ? rad::JsonSchemaValidationStatus::MaxErrorsReached
+                                              : rad::JsonSchemaValidationStatus::Completed);
             EXPECT_EQ(result.errors[0].instancePath, "/x~1~0/1");
             EXPECT_EQ(result.errors[0].schemaPath, "");
             if (result.errors.size() == 2)
@@ -104,8 +105,9 @@ TEST(JsonSchemaNumbers, NonFiniteLiterals)
 {
     const std::string rootUri = "https://example.com/root.json";
     rad::JsonSchemaCompileOptions options;
-    for (const auto dialect : {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
-                               rad::JsonSchemaDialect::Draft2020_12})
+    for (const auto dialect :
+         {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
+          rad::JsonSchemaDialect::Draft2020_12})
     {
         options.dialect = dialect;
         for (const double value :
@@ -148,8 +150,9 @@ TEST(JsonSchemaNumbers, NonFiniteLiterals)
             EXPECT_EQ(invalidNames.error().schemaPath, "/required/0");
         }
         options.documents = {
-            MakeJsonDocument(rad::JsonObject{{"const", std::numeric_limits<double>::quiet_NaN()}},
-                             "https://example.com/unused.json"),
+            MakeJsonDocument(
+                rad::JsonObject{{"const", std::numeric_limits<double>::quiet_NaN()}},
+                "https://example.com/unused.json"),
         };
         EXPECT_TRUE(rad::JsonSchema::Compile(MakeJsonDocument(true, rootUri), options));
         const auto referenced = rad::JsonSchema::Compile(
@@ -169,9 +172,10 @@ TEST(JsonSchemaNumbers, NonFiniteLiterals)
     options.dialect = rad::JsonSchemaDialect::Draft2020_12;
     const auto disabled = rad::JsonSchema::Compile(
         MakeJsonDocument(
-            rad::JsonObject{{"$schema", "https://example.com/meta"},
-                            {"const", std::numeric_limits<double>::quiet_NaN()},
-                            {"enum", rad::JsonArray{std::numeric_limits<double>::infinity()}}},
+            rad::JsonObject{
+                {"$schema", "https://example.com/meta"},
+                {"const", std::numeric_limits<double>::quiet_NaN()},
+                {"enum", rad::JsonArray{std::numeric_limits<double>::infinity()}}},
             rootUri),
         options);
     ASSERT_TRUE(disabled) << disabled.error().message;
@@ -259,8 +263,9 @@ TEST(JsonSchemaNumbers, SizeConstraints)
         {1e100, false, true},
         {std::numeric_limits<double>::max(), false, true},
     };
-    for (const auto dialect : {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
-                               rad::JsonSchemaDialect::Draft2020_12})
+    for (const auto dialect :
+         {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
+          rad::JsonSchemaDialect::Draft2020_12})
     {
         SCOPED_TRACE(static_cast<int>(dialect));
         const std::string rootUri = "https://example.com/sizes.json";
@@ -286,18 +291,19 @@ TEST(JsonSchemaNumbers, SizeConstraints)
                 {
                     const auto result =
                         compiled.value().Validate(constraint.instance, {.maxErrors = maxErrors});
-                    EXPECT_EQ(static_cast<bool>(result), expected) << FormatValidationErrors(result);
-                    EXPECT_EQ(result.status,
-                              !expected && maxErrors == 1
-                                  ? rad::JsonSchemaValidationStatus::MaxErrorsReached
-                                  : rad::JsonSchemaValidationStatus::Completed);
+                    EXPECT_EQ(static_cast<bool>(result), expected)
+                        << FormatValidationErrors(result);
+                    EXPECT_EQ(
+                        result.status, !expected && maxErrors == 1
+                                           ? rad::JsonSchemaValidationStatus::MaxErrorsReached
+                                           : rad::JsonSchemaValidationStatus::Completed);
                     ASSERT_EQ(result.errors.size(), expected ? 0U : 1U);
                     if (!expected)
                     {
                         EXPECT_EQ(result.errors[0].instancePath, "");
                         EXPECT_EQ(result.errors[0].schemaUri, rootUri);
-                        EXPECT_EQ(result.errors[0].schemaPath,
-                                  "/" + std::string(constraint.keyword));
+                        EXPECT_EQ(
+                            result.errors[0].schemaPath, "/" + std::string(constraint.keyword));
                     }
                 }
             }
@@ -331,13 +337,22 @@ TEST(JsonSchemaNumbers, SizeConstraints)
 TEST(JsonSchemaNumbers, InvalidSizeConstraints)
 {
     const rad::JsonValue invalid[] = {
-        -1, -0.5, 0.5, std::numeric_limits<double>::denorm_min(),
-        std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(),
-        -std::numeric_limits<double>::infinity(), nullptr, true, "2", rad::JsonArray{},
+        -1,
+        -0.5,
+        0.5,
+        std::numeric_limits<double>::denorm_min(),
+        std::numeric_limits<double>::quiet_NaN(),
+        std::numeric_limits<double>::infinity(),
+        -std::numeric_limits<double>::infinity(),
+        nullptr,
+        true,
+        "2",
+        rad::JsonArray{},
         rad::JsonObject{},
     };
-    for (const auto dialect : {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
-                               rad::JsonSchemaDialect::Draft2020_12})
+    for (const auto dialect :
+         {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
+          rad::JsonSchemaDialect::Draft2020_12})
     {
         SCOPED_TRACE(static_cast<int>(dialect));
         const std::string rootUri = "https://example.com/invalid-sizes.json";
@@ -367,8 +382,9 @@ TEST(JsonSchemaNumbers, InvalidSizeConstraints)
                 EXPECT_EQ(compiled.error().code, rad::JsonSchemaCompileErrorCode::InvalidSchema);
                 EXPECT_EQ(compiled.error().schemaUri, rootUri);
                 EXPECT_EQ(compiled.error().schemaPath, "/" + std::string(keyword));
-                EXPECT_EQ(compiled.error().message,
-                          std::string(keyword) + " must be a non-negative integer");
+                EXPECT_EQ(
+                    compiled.error().message,
+                    std::string(keyword) + " must be a non-negative integer");
             }
         }
     }
@@ -405,8 +421,9 @@ TEST(JsonSchemaNumbers, MultipleOfDecimalSemantics)
         {1e-300, 1e300, false},
         {1e300, 1e-300, true},
     };
-    for (const auto dialect : {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
-                               rad::JsonSchemaDialect::Draft2020_12})
+    for (const auto dialect :
+         {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
+          rad::JsonSchemaDialect::Draft2020_12})
     {
         SCOPED_TRACE(static_cast<int>(dialect));
         for (const auto& testCase : cases)
@@ -427,8 +444,9 @@ TEST(JsonSchemaNumbers, MultipleOfDecimalSemantics)
                 EXPECT_EQ(result.errors[0].schemaPath, "/multipleOf");
             }
         }
-        for (const double divisor : {0.0, -0.1, std::numeric_limits<double>::infinity(),
-                                     std::numeric_limits<double>::quiet_NaN()})
+        for (const double divisor :
+             {0.0, -0.1, std::numeric_limits<double>::infinity(),
+              std::numeric_limits<double>::quiet_NaN()})
         {
             const auto compiled = rad::JsonSchema::Compile(
                 MakeJsonDocument(rad::JsonObject{{"multipleOf", divisor}}), {.dialect = dialect});
@@ -449,8 +467,9 @@ TEST(JsonSchemaNumbers, MultipleOfNestedDiagnostics)
     };
     const Case cases[] = {{3, 6, 7}, {0.1, 0.3, 0.1 + 0.2}};
     const std::string uri = "https://example.com/numbers.json";
-    for (const auto dialect : {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
-                               rad::JsonSchemaDialect::Draft2020_12})
+    for (const auto dialect :
+         {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
+          rad::JsonSchemaDialect::Draft2020_12})
     {
         SCOPED_TRACE(static_cast<int>(dialect));
         for (const auto& testCase : cases)
@@ -458,9 +477,12 @@ TEST(JsonSchemaNumbers, MultipleOfNestedDiagnostics)
             SCOPED_TRACE(rad::PrettyJson(testCase.divisor));
             const auto compiled = rad::JsonSchema::Compile(
                 MakeJsonDocument(
-                    rad::JsonObject{{"properties", rad::JsonObject{
-                        {"accounting/records~", rad::JsonObject{
-                            {"items", rad::JsonObject{{"multipleOf", testCase.divisor}}}}}}}},
+                    rad::JsonObject{
+                        {"properties",
+                         rad::JsonObject{
+                             {"accounting/records~",
+                              rad::JsonObject{
+                                  {"items", rad::JsonObject{{"multipleOf", testCase.divisor}}}}}}}},
                     uri),
                 {.dialect = dialect});
             ASSERT_TRUE(compiled) << compiled.error().message;
@@ -476,15 +498,17 @@ TEST(JsonSchemaNumbers, MultipleOfNestedDiagnostics)
                 const auto result = compiled.value().Validate(invalid, options);
                 ASSERT_FALSE(result);
                 ASSERT_EQ(result.errors.size(), 1);
-                EXPECT_EQ(result.status, maxErrors <= 1
-                                             ? rad::JsonSchemaValidationStatus::MaxErrorsReached
-                                             : rad::JsonSchemaValidationStatus::Completed);
+                EXPECT_EQ(
+                    result.status, maxErrors <= 1
+                                       ? rad::JsonSchemaValidationStatus::MaxErrorsReached
+                                       : rad::JsonSchemaValidationStatus::Completed);
                 EXPECT_EQ(result.errors[0].instancePath, "/accounting~1records~0/0");
                 EXPECT_EQ(result.errors[0].schemaUri, uri);
-                EXPECT_EQ(result.errors[0].schemaPath,
-                          "/properties/accounting~1records~0/items/multipleOf");
-                EXPECT_EQ(result.errors[0].message,
-                          "number is not a multiple of the required value");
+                EXPECT_EQ(
+                    result.errors[0].schemaPath,
+                    "/properties/accounting~1records~0/items/multipleOf");
+                EXPECT_EQ(
+                    result.errors[0].message, "number is not a multiple of the required value");
             }
         }
     }

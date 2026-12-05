@@ -22,15 +22,16 @@ struct JsonSchemaVocabularyProfile
 class JsonSchemaDialectResolver
 {
 public:
-    JsonSchemaDialectResolver(const JsonDocument& root, const JsonSchemaCompileOptions& options,
-                              JsonSchemaDialect fallbackDialect, std::size_t maxDepth);
+    JsonSchemaDialectResolver(
+        const JsonDocument& root, const JsonSchemaCompileOptions& options,
+        JsonSchemaDialect fallbackDialect, std::size_t maxDepth);
     ~JsonSchemaDialectResolver();
 
-    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError>
-    Resolve(std::string_view uri);
+    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError> Resolve(
+        std::string_view uri);
     // Source coordinates are public document URIs and JSON Pointers, not internal paths.
-    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError>
-    Resolve(std::string_view uri, std::string_view sourceUri, std::string_view sourcePath);
+    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError> Resolve(
+        std::string_view uri, std::string_view sourceUri, std::string_view sourcePath);
 
 private:
     class Impl;

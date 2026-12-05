@@ -111,8 +111,9 @@ TEST(File, HashFunctions)
         EXPECT_EQ(rad::File::XxHash64(path), 0x8CB841DB40E6AE83ULL);
         const auto sha256 = rad::File::Sha256(path);
         ASSERT_TRUE(sha256);
-        EXPECT_EQ(rad::ToHexString(*sha256),
-                  "15e2b0d3c33891ebb0f1ef609ec419420c20e320ce94c65fbc8c3312448eb225");
+        EXPECT_EQ(
+            rad::ToHexString(*sha256),
+            "15e2b0d3c33891ebb0f1ef609ec419420c20e320ce94c65fbc8c3312448eb225");
     }
 }
 
@@ -177,9 +178,11 @@ TEST(File, WholeFileWriteLeavesLockedDestinationUntouched)
     ASSERT_FALSE(lockedWrite);
     EXPECT_EQ(lockedWrite.error().category(), std::system_category());
     ExpectText(filePath, "old content");
-    EXPECT_EQ(std::distance(std::filesystem::directory_iterator(directory.path),
-                            std::filesystem::directory_iterator{}),
-              1);
+    EXPECT_EQ(
+        std::distance(
+            std::filesystem::directory_iterator(directory.path),
+            std::filesystem::directory_iterator{}),
+        1);
 }
 #else
 TEST(File, WholeFileWritePreservesOpenHandle)
@@ -217,9 +220,9 @@ TEST(File, OpenDispositionsAndErrors)
         const auto missing = file.Open(directory.path / "missing.bin", FileAccess::Write);
         ASSERT_FALSE(missing);
         EXPECT_EQ(missing.error(), std::errc::no_such_file_or_directory);
-        const auto truncateMissing = file.Open(directory.path / "truncate-missing.bin",
-                                              FileAccess::Write,
-                                              FileOpenDisposition::TruncateExisting);
+        const auto truncateMissing = file.Open(
+            directory.path / "truncate-missing.bin", FileAccess::Write,
+            FileOpenDisposition::TruncateExisting);
         ASSERT_FALSE(truncateMissing);
         EXPECT_EQ(truncateMissing.error(), std::errc::no_such_file_or_directory);
     }

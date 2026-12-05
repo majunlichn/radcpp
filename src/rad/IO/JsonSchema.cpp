@@ -74,7 +74,8 @@ template <typename OnError>
                 }
                 else
                 {
-                    detail::AppendPathToken(path, (frame.value->as_object().begin() + index)->key());
+                    detail::AppendPathToken(
+                        path, (frame.value->as_object().begin() + index)->key());
                 }
             }
             if (!onError(path))
@@ -148,9 +149,9 @@ using DecimalNumber = detail::JsonSchemaDecimalNumber;
     }
 
     std::array<char, 64> buffer;
-    const auto [end, error] =
-        std::to_chars(buffer.data(), buffer.data() + buffer.size(), std::fabs(value.as_double()),
-                      std::chars_format::general);
+    const auto [end, error] = std::to_chars(
+        buffer.data(), buffer.data() + buffer.size(), std::fabs(value.as_double()),
+        std::chars_format::general);
     if (error != std::errc{})
     {
         return Failure(std::string("unable to convert number to a round-trip decimal"));
@@ -396,8 +397,9 @@ struct SchemaLocation
 class JsonSchemaKeywords
 {
 public:
-    JsonSchemaKeywords(const JsonObject& object, detail::JsonSchemaKeywordMask mask,
-                       const std::string* path = nullptr) :
+    JsonSchemaKeywords(
+        const JsonObject& object, detail::JsonSchemaKeywordMask mask,
+        const std::string* path = nullptr) :
         m_object(object),
         m_mask(mask),
         m_path(path)
@@ -445,8 +447,9 @@ struct ReferenceTarget
     std::string message,
     JsonSchemaCompileErrorCode code = JsonSchemaCompileErrorCode::InvalidSchema)
 {
-    return {code, references.SchemaUri(schemaPath), references.SchemaPath(schemaPath),
-            std::move(message)};
+    return {
+        code, references.SchemaUri(schemaPath), references.SchemaPath(schemaPath),
+        std::move(message)};
 }
 
 template <typename SelectTarget>
@@ -457,8 +460,8 @@ template <typename SelectTarget>
 {
     if (!reference.is_string())
     {
-        return Failure(MakeSchemaCompileError(references, schemaPath,
-                                              std::string(keyword) + " must be a string"));
+        return Failure(MakeSchemaCompileError(
+            references, schemaPath, std::string(keyword) + " must be a string"));
     }
     const auto* resolution = references.Find(schemaPath);
     if (resolution != nullptr && !*resolution)
@@ -470,9 +473,8 @@ template <typename SelectTarget>
     if (targetPath != nullptr)
     {
         const auto& resolved = resolution->value();
-        target = targetPath == &resolved.path
-                     ? resolved.schema
-                     : detail::FindJsonSchemaValue(documents, *targetPath);
+        target = targetPath == &resolved.path ? resolved.schema
+                                              : detail::FindJsonSchemaValue(documents, *targetPath);
     }
     if (target == nullptr)
     {
@@ -520,14 +522,13 @@ public:
     }
 
 private:
-    [[nodiscard]] std::optional<ReferenceTarget>
-    ResolveReference(const JsonValue& reference, std::string_view schemaPath,
-                     std::string_view keyword = "$ref")
+    [[nodiscard]] std::optional<ReferenceTarget> ResolveReference(
+        const JsonValue& reference, std::string_view schemaPath, std::string_view keyword = "$ref")
     {
-        auto target =
-            ResolveSchemaReference(reference, m_rootSchema, m_references, schemaPath, keyword,
-                                   [](const detail::JsonSchemaReferences::Target& resolution)
-                                   { return &resolution.path; });
+        auto target = ResolveSchemaReference(
+            reference, m_rootSchema, m_references, schemaPath, keyword,
+            [](const detail::JsonSchemaReferences::Target& resolution)
+            { return &resolution.path; });
         if (!target)
         {
             if (!m_compileError)
@@ -539,8 +540,9 @@ private:
         return std::move(target.value());
     }
 
-    void AddError(std::string_view schemaPath, std::string message,
-                  JsonSchemaCompileErrorCode code = JsonSchemaCompileErrorCode::InvalidSchema)
+    void AddError(
+        std::string_view schemaPath, std::string message,
+        JsonSchemaCompileErrorCode code = JsonSchemaCompileErrorCode::InvalidSchema)
     {
         if (!m_compileError)
         {
@@ -582,8 +584,9 @@ private:
             const auto path = ChildPath(schemaPath, "$vocabulary") + error.path;
             if (error.kind == detail::JsonSchemaVocabularyErrorKind::UnsupportedRequired)
             {
-                AddError(path, "required vocabulary is not supported: " + error.message,
-                         JsonSchemaCompileErrorCode::UnsupportedFeature);
+                AddError(
+                    path, "required vocabulary is not supported: " + error.message,
+                    JsonSchemaCompileErrorCode::UnsupportedFeature);
             }
             else
             {
@@ -606,8 +609,9 @@ private:
     }
 
     // Kept out of ValidateSchemaDefinition so that its recursive frame stays small.
-    void AddSchemaNode(const JsonValue& schema, const JsonSchemaKeywords& object,
-                       const std::string& schemaPath, detail::JsonSchemaKeywordMask keywordMask)
+    void AddSchemaNode(
+        const JsonValue& schema, const JsonSchemaKeywords& object, const std::string& schemaPath,
+        detail::JsonSchemaKeywordMask keywordMask)
     {
         SchemaNode node{&schemaPath, keywordMask};
         if (object.contains("$ref"))
@@ -639,8 +643,8 @@ private:
         }
     }
 
-    void ValidateSchemaDefinition(const JsonValue& schema, std::string_view schemaPath,
-                                  std::size_t depth)
+    void ValidateSchemaDefinition(
+        const JsonValue& schema, std::string_view schemaPath, std::size_t depth)
     {
         if (m_compileError)
         {
@@ -653,8 +657,9 @@ private:
         }
         if (depth > m_maxDepth)
         {
-            AddError(schemaPath, "maximum schema depth exceeded",
-                     JsonSchemaCompileErrorCode::DepthLimitExceeded);
+            AddError(
+                schemaPath, "maximum schema depth exceeded",
+                JsonSchemaCompileErrorCode::DepthLimitExceeded);
             return;
         }
         if (schema.is_bool())
@@ -745,8 +750,9 @@ private:
             if (const auto* anchor = object.if_contains("$recursiveAnchor");
                 anchor != nullptr && !anchor->is_bool())
             {
-                AddError(ChildPath(schemaPath, "$recursiveAnchor"),
-                         "$recursiveAnchor must be a boolean");
+                AddError(
+                    ChildPath(schemaPath, "$recursiveAnchor"),
+                    "$recursiveAnchor must be a boolean");
             }
             if (const auto* reference = object.if_contains("$recursiveRef"))
             {
@@ -803,17 +809,19 @@ private:
             else if (type->is_array() && !type->as_array().empty())
             {
                 valid = std::all_of(
-                    type->as_array().begin(), type->as_array().end(),
-                    [](const JsonValue& candidate) {
-                        return candidate.is_string() &&
-                               IsKnownType(ToStringView(candidate.as_string()));
-                    }) &&
+                            type->as_array().begin(), type->as_array().end(),
+                            [](const JsonValue& candidate)
+                            {
+                                return candidate.is_string() &&
+                                       IsKnownType(ToStringView(candidate.as_string()));
+                            }) &&
                         !FindDuplicateIndex(type->as_array());
             }
             if (!valid)
             {
-                AddError(ChildPath(schemaPath, "type"),
-                         "type must be a known type name or a non-empty array of type names");
+                AddError(
+                    ChildPath(schemaPath, "type"),
+                    "type must be a known type name or a non-empty array of type names");
             }
         }
 
@@ -823,17 +831,19 @@ private:
             const bool strict = m_dialect == JsonSchemaDialect::Draft7;
             if (!enumeration->is_array() || (strict && enumeration->as_array().empty()))
             {
-                AddError(keywordPath, strict ? "enum must be a non-empty array of unique values"
-                                             : "enum must be an array");
+                AddError(
+                    keywordPath, strict ? "enum must be a non-empty array of unique values"
+                                        : "enum must be an array");
             }
-            else if (CheckFiniteNumbers(*enumeration,
-                                        [this, &keywordPath](std::string_view path)
-                                        {
-                                            AddError(keywordPath + std::string(path),
-                                                     "number must be finite");
-                                            return false;
-                                        }) &&
-                     strict && FindDuplicateIndex(enumeration->as_array()))
+            else if (
+                CheckFiniteNumbers(
+                    *enumeration,
+                    [this, &keywordPath](std::string_view path)
+                    {
+                        AddError(keywordPath + std::string(path), "number must be finite");
+                        return false;
+                    }) &&
+                strict && FindDuplicateIndex(enumeration->as_array()))
             {
                 AddError(keywordPath, "enum must be a non-empty array of unique values");
             }
@@ -841,13 +851,13 @@ private:
         if (const auto* constant = object.if_contains("const"))
         {
             const auto keywordPath = ChildPath(schemaPath, "const");
-            static_cast<void>(CheckFiniteNumbers(*constant,
-                                                 [this, &keywordPath](std::string_view path)
-                                                 {
-                                                     AddError(keywordPath + std::string(path),
-                                                              "number must be finite");
-                                                     return false;
-                                                 }));
+            static_cast<void>(CheckFiniteNumbers(
+                *constant,
+                [this, &keywordPath](std::string_view path)
+                {
+                    AddError(keywordPath + std::string(path), "number must be finite");
+                    return false;
+                }));
         }
 
         constexpr Keyword sizeKeywords[] = {
@@ -858,8 +868,9 @@ private:
             if (const auto* value = object.if_contains(keyword);
                 value != nullptr && !IsNonNegativeInteger(*value))
             {
-                AddError(ChildPath(schemaPath, keyword.name),
-                         std::string(keyword.name) + " must be a non-negative integer");
+                AddError(
+                    ChildPath(schemaPath, keyword.name),
+                    std::string(keyword.name) + " must be a non-negative integer");
             }
         }
         if (m_dialect != JsonSchemaDialect::Draft7)
@@ -870,8 +881,9 @@ private:
                 if (const auto* value = object.if_contains(keyword);
                     value != nullptr && !IsNonNegativeInteger(*value))
                 {
-                    AddError(ChildPath(schemaPath, keyword.name),
-                             std::string(keyword.name) + " must be a non-negative integer");
+                    AddError(
+                        ChildPath(schemaPath, keyword.name),
+                        std::string(keyword.name) + " must be a non-negative integer");
                 }
             }
         }
@@ -886,18 +898,17 @@ private:
         {
             if (const auto* value = object.if_contains(keyword);
                 value != nullptr &&
-                (!IsNumber(*value) ||
-                 (value->is_double() && !std::isfinite(value->as_double()))))
+                (!IsNumber(*value) || (value->is_double() && !std::isfinite(value->as_double()))))
             {
-                AddError(ChildPath(schemaPath, keyword.name),
-                         std::string(keyword.name) + " must be a finite number");
+                AddError(
+                    ChildPath(schemaPath, keyword.name),
+                    std::string(keyword.name) + " must be a finite number");
             }
         }
         if (const auto* value = object.if_contains("multipleOf"))
         {
             const auto keywordPath = ChildPath(schemaPath, "multipleOf");
-            if (!IsNumber(*value) ||
-                (value->is_double() && !std::isfinite(value->as_double())) ||
+            if (!IsNumber(*value) || (value->is_double() && !std::isfinite(value->as_double())) ||
                 AsNumber(*value) <= 0)
             {
                 AddError(keywordPath, "multipleOf must be a positive finite number");
@@ -946,8 +957,9 @@ private:
                 {
                     if (!required->as_array()[index].is_string())
                     {
-                        AddError(ChildPath(requiredPath, std::to_string(index)),
-                                 "required property name must be a string");
+                        AddError(
+                            ChildPath(requiredPath, std::to_string(index)),
+                            "required property name must be a string");
                     }
                 }
             }
@@ -960,8 +972,8 @@ private:
         }
     }
 
-    void ValidatePropertyDefinitions(const JsonSchemaKeywords& object, std::string_view schemaPath,
-                                     std::size_t depth)
+    void ValidatePropertyDefinitions(
+        const JsonSchemaKeywords& object, std::string_view schemaPath, std::size_t depth)
     {
         if (const auto* properties = object.if_contains("properties"))
         {
@@ -974,9 +986,8 @@ private:
             {
                 for (const auto& property : properties->as_object())
                 {
-                    ValidateSchemaDefinition(property.value(),
-                                             ChildPath(propertiesPath, property.key()),
-                                             depth + 1);
+                    ValidateSchemaDefinition(
+                        property.value(), ChildPath(propertiesPath, property.key()), depth + 1);
                 }
             }
         }
@@ -1000,8 +1011,7 @@ private:
         }
         if (const auto* names = object.if_contains("propertyNames"))
         {
-            ValidateSchemaDefinition(*names, ChildPath(schemaPath, "propertyNames"),
-                                     depth + 1);
+            ValidateSchemaDefinition(*names, ChildPath(schemaPath, "propertyNames"), depth + 1);
         }
 
         const Keyword definitionsKeyword =
@@ -1011,8 +1021,8 @@ private:
             const auto definitionsPath = ChildPath(schemaPath, definitionsKeyword.name);
             if (!definitions->is_object())
             {
-                AddError(definitionsPath,
-                         std::string(definitionsKeyword.name) + " must be an object");
+                AddError(
+                    definitionsPath, std::string(definitionsKeyword.name) + " must be an object");
             }
             else
             {
@@ -1028,21 +1038,20 @@ private:
         ValidateDependenciesSchema(object, schemaPath, depth);
     }
 
-    void ValidateApplicatorDefinitions(const JsonSchemaKeywords& object,
-                                       std::string_view schemaPath, std::size_t depth)
+    void ValidateApplicatorDefinitions(
+        const JsonSchemaKeywords& object, std::string_view schemaPath, std::size_t depth)
     {
         if (const auto* contains = object.if_contains("contains"))
         {
-            ValidateSchemaDefinition(*contains, ChildPath(schemaPath, "contains"),
-                                     depth + 1);
+            ValidateSchemaDefinition(*contains, ChildPath(schemaPath, "contains"), depth + 1);
         }
         constexpr Keyword conditionalKeywords[] = {"if", "then", "else"};
         for (const Keyword keyword : conditionalKeywords)
         {
             if (const auto* conditional = object.if_contains(keyword))
             {
-                ValidateSchemaDefinition(*conditional, ChildPath(schemaPath, keyword.name),
-                                         depth + 1);
+                ValidateSchemaDefinition(
+                    *conditional, ChildPath(schemaPath, keyword.name), depth + 1);
             }
         }
 
@@ -1057,8 +1066,7 @@ private:
                 }
                 else
                 {
-                    for (std::size_t index = 0;
-                         index < prefixItems->as_array().size(); ++index)
+                    for (std::size_t index = 0; index < prefixItems->as_array().size(); ++index)
                     {
                         ValidateSchemaDefinition(
                             prefixItems->as_array()[index],
@@ -1092,8 +1100,8 @@ private:
                 {
                     m_evaluationRequirements.properties |= keyword.name == "unevaluatedProperties";
                     m_evaluationRequirements.items |= keyword.name == "unevaluatedItems";
-                    ValidateSchemaDefinition(*unevaluated, ChildPath(schemaPath, keyword.name),
-                                             depth + 1);
+                    ValidateSchemaDefinition(
+                        *unevaluated, ChildPath(schemaPath, keyword.name), depth + 1);
                 }
             }
         }
@@ -1110,8 +1118,8 @@ private:
                 for (std::size_t index = 0; index < items->as_array().size(); ++index)
                 {
                     ValidateSchemaDefinition(
-                        items->as_array()[index],
-                        ChildPath(itemsPath, std::to_string(index)), depth + 1);
+                        items->as_array()[index], ChildPath(itemsPath, std::to_string(index)),
+                        depth + 1);
                 }
             }
             else
@@ -1123,14 +1131,14 @@ private:
         {
             if (const auto* additional = object.if_contains("additionalItems"))
             {
-                ValidateSchemaDefinition(*additional, ChildPath(schemaPath, "additionalItems"),
-                                         depth + 1);
+                ValidateSchemaDefinition(
+                    *additional, ChildPath(schemaPath, "additionalItems"), depth + 1);
             }
         }
     }
 
-    void ValidateCompositionDefinitions(const JsonSchemaKeywords& object,
-                                        std::string_view schemaPath, std::size_t depth)
+    void ValidateCompositionDefinitions(
+        const JsonSchemaKeywords& object, std::string_view schemaPath, std::size_t depth)
     {
         constexpr Keyword compositionKeywords[] = {"allOf", "anyOf", "oneOf"};
         for (const Keyword keyword : compositionKeywords)
@@ -1144,8 +1152,7 @@ private:
                 }
                 else
                 {
-                    for (std::size_t index = 0; index < alternatives->as_array().size();
-                         ++index)
+                    for (std::size_t index = 0; index < alternatives->as_array().size(); ++index)
                     {
                         ValidateSchemaDefinition(
                             alternatives->as_array()[index],
@@ -1160,8 +1167,8 @@ private:
         }
     }
 
-    void ValidateDependenciesSchema(const JsonSchemaKeywords& schema,
-                                    std::string_view schemaPath, std::size_t depth)
+    void ValidateDependenciesSchema(
+        const JsonSchemaKeywords& schema, std::string_view schemaPath, std::size_t depth)
     {
         constexpr Keyword keywords[] = {
             "dependencies",
@@ -1194,21 +1201,21 @@ private:
                 {
                     if (!value.is_array())
                     {
-                        AddError(dependencyPath,
-                                 "dependentRequired value must be an array of strings");
+                        AddError(
+                            dependencyPath, "dependentRequired value must be an array of strings");
                         continue;
                     }
                     if (FindDuplicateIndex(value.as_array()))
                     {
                         AddError(dependencyPath, "dependent property names must be unique");
                     }
-                    for (std::size_t index = 0;
-                         index < value.as_array().size(); ++index)
+                    for (std::size_t index = 0; index < value.as_array().size(); ++index)
                     {
                         if (!value.as_array()[index].is_string())
                         {
-                            AddError(ChildPath(dependencyPath, std::to_string(index)),
-                                     "dependent property name must be a string");
+                            AddError(
+                                ChildPath(dependencyPath, std::to_string(index)),
+                                "dependent property name must be a string");
                         }
                     }
                 }
@@ -1306,10 +1313,10 @@ class JsonSchemaEvaluator
 public:
     using RegexMatchContext = std::optional<detail::JsonSchemaRegex::MatchContext>;
 
-    JsonSchemaEvaluator(JsonSchemaDialect dialect, const JsonSchemaValidationOptions& options,
-                        const std::vector<Ref<const JsonDocument>>& rootSchema,
-                        const detail::JsonSchemaReferences& references,
-                        RegexMatchContext& regexContext) :
+    JsonSchemaEvaluator(
+        JsonSchemaDialect dialect, const JsonSchemaValidationOptions& options,
+        const std::vector<Ref<const JsonDocument>>& rootSchema,
+        const detail::JsonSchemaReferences& references, RegexMatchContext& regexContext) :
         m_dialect(dialect),
         m_options(options),
         m_rootSchema(rootSchema),
@@ -1319,16 +1326,16 @@ public:
     {
     }
 
-    [[nodiscard]] JsonSchemaValidationResult ValidateInstance(const JsonValue& schema,
-                                                              const JsonValue& instance)
+    [[nodiscard]] JsonSchemaValidationResult ValidateInstance(
+        const JsonValue& schema, const JsonValue& instance)
     {
-        if (CheckFiniteNumbers(instance,
-                               [this](std::string_view path)
-                               {
-                                   AddError(std::string(path), SchemaLocation{"/0"},
-                                            "number must be finite");
-                                   return !ShouldStop();
-                               }))
+        if (CheckFiniteNumbers(
+                instance,
+                [this](std::string_view path)
+                {
+                    AddError(std::string(path), SchemaLocation{"/0"}, "number must be finite");
+                    return !ShouldStop();
+                }))
         {
             Validate(schema, instance, EvaluationFrame{});
         }
@@ -1409,9 +1416,10 @@ private:
     class ActiveEvaluationScope
     {
     public:
-        ActiveEvaluationScope(const ActiveEvaluationScope*& current, const JsonValue& schema,
-                              const JsonValue& instance, std::vector<std::string_view> resources,
-                              std::size_t maxErrors) :
+        ActiveEvaluationScope(
+            const ActiveEvaluationScope*& current, const JsonValue& schema,
+            const JsonValue& instance, std::vector<std::string_view> resources,
+            std::size_t maxErrors) :
             m_current(current),
             m_previous(current),
             m_schema(&schema),
@@ -1427,10 +1435,7 @@ private:
         ActiveEvaluationScope(ActiveEvaluationScope&&) = delete;
         ActiveEvaluationScope& operator=(ActiveEvaluationScope&&) = delete;
 
-        ~ActiveEvaluationScope()
-        {
-            m_current = m_previous;
-        }
+        ~ActiveEvaluationScope() { m_current = m_previous; }
 
         [[nodiscard]] bool IsCycle() const
         {
@@ -1509,9 +1514,9 @@ private:
     {
         const auto missing = [&]() -> std::optional<ReferenceTarget>
         {
-            AddEvaluationError(JsonSchemaValidationStatus::InternalError, instance, location,
-                               "compiled " + std::string(location.keyword) +
-                                   " target does not exist");
+            AddEvaluationError(
+                JsonSchemaValidationStatus::InternalError, instance, location,
+                "compiled " + std::string(location.keyword) + " target does not exist");
             return std::nullopt;
         };
         if (resolution == nullptr)
@@ -1521,8 +1526,9 @@ private:
         if (!*resolution)
         {
             const auto& error = resolution->error();
-            AddEvaluationError(JsonSchemaValidationStatus::InternalError,
-                               {instance.Path(), error.schemaUri, error.schemaPath, error.message});
+            AddEvaluationError(
+                JsonSchemaValidationStatus::InternalError,
+                {instance.Path(), error.schemaUri, error.schemaPath, error.message});
             return std::nullopt;
         }
         const auto& resolved = resolution->value();
@@ -1551,12 +1557,12 @@ private:
                                           : missing();
     }
 
-    void AddError(const InstanceLocation& instance, const SchemaLocation& schema,
-                  std::string_view message)
+    void AddError(
+        const InstanceLocation& instance, const SchemaLocation& schema, std::string_view message)
     {
         // Speculative branches and stopped evaluations never render the locations.
-        AddError(m_collectErrors && !ShouldStop() ? instance.Path() : std::string(), schema,
-                 message);
+        AddError(
+            m_collectErrors && !ShouldStop() ? instance.Path() : std::string(), schema, message);
     }
 
     void AddError(std::string instancePath, const SchemaLocation& schema, std::string_view message)
@@ -1569,8 +1575,9 @@ private:
         if (m_collectErrors)
         {
             const auto schemaPath = schema.Path();
-            m_result.errors.push_back({std::move(instancePath), m_references.SchemaUri(schemaPath),
-                                       m_references.SchemaPath(schemaPath), std::string(message)});
+            m_result.errors.push_back(
+                {std::move(instancePath), m_references.SchemaUri(schemaPath),
+                 m_references.SchemaPath(schemaPath), std::string(message)});
         }
         if (m_errorCount >= std::max<std::size_t>(m_options.maxErrors, 1))
         {
@@ -1588,39 +1595,42 @@ private:
         }
     }
 
-    void AddEvaluationError(JsonSchemaValidationStatus status, const InstanceLocation& instance,
-                            const SchemaLocation& schema, std::string message)
+    void AddEvaluationError(
+        JsonSchemaValidationStatus status, const InstanceLocation& instance,
+        const SchemaLocation& schema, std::string message)
     {
         if (!ShouldStop())
         {
             const auto schemaPath = schema.Path();
-            AddEvaluationError(status, {instance.Path(), m_references.SchemaUri(schemaPath),
-                                        m_references.SchemaPath(schemaPath), std::move(message)});
+            AddEvaluationError(
+                status, {instance.Path(), m_references.SchemaUri(schemaPath),
+                         m_references.SchemaPath(schemaPath), std::move(message)});
         }
     }
 
-    void AddRegexError(const detail::JsonSchemaRegexError& error, const InstanceLocation& instance,
-                       const SchemaLocation& schema)
+    void AddRegexError(
+        const detail::JsonSchemaRegexError& error, const InstanceLocation& instance,
+        const SchemaLocation& schema)
     {
         AddEvaluationError(error.status, instance, schema, error.message);
     }
 
-    [[nodiscard]] const detail::JsonSchemaRegex* FindPattern(const JsonValue& owner,
-                                                             const InstanceLocation& instance,
-                                                             const SchemaLocation& schema)
+    [[nodiscard]] const detail::JsonSchemaRegex* FindPattern(
+        const JsonValue& owner, const InstanceLocation& instance, const SchemaLocation& schema)
     {
         const auto* expression = m_references.FindPattern(owner);
         if (expression == nullptr)
         {
-            AddEvaluationError(JsonSchemaValidationStatus::InternalError, instance, schema,
-                               "compiled regular expression does not exist");
+            AddEvaluationError(
+                JsonSchemaValidationStatus::InternalError, instance, schema,
+                "compiled regular expression does not exist");
         }
         return expression;
     }
 
-    [[nodiscard]] bool MatchesPattern(const detail::JsonSchemaRegex& expression,
-                                      std::string_view value, const InstanceLocation& instance,
-                                      const SchemaLocation& schema)
+    [[nodiscard]] bool MatchesPattern(
+        const detail::JsonSchemaRegex& expression, std::string_view value,
+        const InstanceLocation& instance, const SchemaLocation& schema)
     {
         if (!m_regexContext)
         {
@@ -1635,9 +1645,8 @@ private:
         return result.value();
     }
 
-    [[nodiscard]] std::optional<Evaluation> EvaluateBranch(const JsonValue& schema,
-                                                           const JsonValue& instance,
-                                                           const EvaluationFrame& frame)
+    [[nodiscard]] std::optional<Evaluation> EvaluateBranch(
+        const JsonValue& schema, const JsonValue& instance, const EvaluationFrame& frame)
     {
         if (ShouldStop())
         {
@@ -1645,23 +1654,23 @@ private:
         }
         JsonSchemaValidationOptions options = m_options;
         options.maxErrors = 1;
-        JsonSchemaEvaluator evaluator(m_dialect, options, m_rootSchema, m_references,
-                                      m_regexContext);
+        JsonSchemaEvaluator evaluator(
+            m_dialect, options, m_rootSchema, m_references, m_regexContext);
         evaluator.m_collectErrors = false;
         evaluator.m_dynamicScope = m_dynamicScope;
         evaluator.m_activeEvaluation = m_activeEvaluation;
         auto evaluation = evaluator.Validate(schema, instance, frame);
         if (evaluator.HasEvaluationError())
         {
-            AddEvaluationError(evaluator.m_result.status,
-                               std::move(evaluator.m_result.errors.back()));
+            AddEvaluationError(
+                evaluator.m_result.status, std::move(evaluator.m_result.errors.back()));
             return std::nullopt;
         }
         return evaluation;
     }
 
-    Evaluation Validate(const JsonValue& schema, const JsonValue& instance,
-                        const EvaluationFrame& frame)
+    Evaluation Validate(
+        const JsonValue& schema, const JsonValue& instance, const EvaluationFrame& frame)
     {
         Evaluation evaluation;
         const auto errorsBefore = m_errorCount;
@@ -1679,22 +1688,25 @@ private:
         const auto* node = m_references.FindSchemaNode(schema);
         if (node == nullptr)
         {
-            AddEvaluationError(JsonSchemaValidationStatus::InternalError,
-                               {frame.instance.Path(), {}, {}, "compiled schema does not exist"});
+            AddEvaluationError(
+                JsonSchemaValidationStatus::InternalError,
+                {frame.instance.Path(), {}, {}, "compiled schema does not exist"});
             evaluation.valid = false;
             return evaluation;
         }
         if (depthExceeded)
         {
-            AddEvaluationError(JsonSchemaValidationStatus::DepthLimitExceeded, frame.instance,
-                               SchemaLocation{*node->path}, "maximum validation depth exceeded");
+            AddEvaluationError(
+                JsonSchemaValidationStatus::DepthLimitExceeded, frame.instance,
+                SchemaLocation{*node->path}, "maximum validation depth exceeded");
             evaluation.valid = false;
             return evaluation;
         }
         if (schema.is_bool())
         {
-            AddError(frame.instance, SchemaLocation{*node->path},
-                     "value is rejected by the false schema");
+            AddError(
+                frame.instance, SchemaLocation{*node->path},
+                "value is rejected by the false schema");
             evaluation.valid = false;
             return evaluation;
         }
@@ -1711,22 +1723,22 @@ private:
                 const auto* resource = m_references.Resource(*node->path);
                 if (resource == nullptr)
                 {
-                    AddEvaluationError(JsonSchemaValidationStatus::InternalError, frame.instance,
-                                       SchemaLocation{*node->path},
-                                       "compiled schema resource does not exist");
+                    AddEvaluationError(
+                        JsonSchemaValidationStatus::InternalError, frame.instance,
+                        SchemaLocation{*node->path}, "compiled schema resource does not exist");
                     evaluation.valid = false;
                     return evaluation;
                 }
                 resourceScope.emplace(m_dynamicScope, resource);
             }
-            const auto& activeScope =
-                active.emplace(m_activeEvaluation, schema, instance, EvaluationResources(),
-                               m_options.maxErrors);
+            const auto& activeScope = active.emplace(
+                m_activeEvaluation, schema, instance, EvaluationResources(), m_options.maxErrors);
             if (activeScope.IsCycle())
             {
-                AddEvaluationError(JsonSchemaValidationStatus::EvaluationCycleDetected,
-                                   frame.instance, SchemaLocation{*node->path},
-                                   "schema evaluation cycle detected without instance progress");
+                AddEvaluationError(
+                    JsonSchemaValidationStatus::EvaluationCycleDetected, frame.instance,
+                    SchemaLocation{*node->path},
+                    "schema evaluation cycle detected without instance progress");
                 evaluation.valid = false;
                 return evaluation;
             }
@@ -1757,8 +1769,8 @@ private:
         {
             if (object.contains("$recursiveRef"))
             {
-                auto target = ResolveReference(node->dynamicReference, frame.instance,
-                                               object.Location("$recursiveRef"));
+                auto target = ResolveReference(
+                    node->dynamicReference, frame.instance, object.Location("$recursiveRef"));
                 if (!target)
                 {
                     evaluation.valid = false;
@@ -1779,9 +1791,10 @@ private:
                     target->schema = detail::FindJsonSchemaValue(m_rootSchema, target->path);
                     if (target->schema == nullptr)
                     {
-                        AddEvaluationError(JsonSchemaValidationStatus::InternalError,
-                                           frame.instance, object.Location("$recursiveRef"),
-                                           "compiled recursive resource does not exist");
+                        AddEvaluationError(
+                            JsonSchemaValidationStatus::InternalError, frame.instance,
+                            object.Location("$recursiveRef"),
+                            "compiled recursive resource does not exist");
                         evaluation.valid = false;
                         return evaluation;
                     }
@@ -1793,8 +1806,8 @@ private:
         {
             if (object.contains("$dynamicRef"))
             {
-                const auto target = ResolveReference(node->dynamicReference, frame.instance,
-                                                     object.Location("$dynamicRef"));
+                const auto target = ResolveReference(
+                    node->dynamicReference, frame.instance, object.Location("$dynamicRef"));
                 if (!target)
                 {
                     evaluation.valid = false;
@@ -1827,8 +1840,9 @@ private:
         return evaluation;
     }
 
-    void ValidateType(const JsonSchemaKeywords& schema, JsonSchemaTypeMask allowedTypes,
-                      const JsonValue& instance, const EvaluationFrame& frame)
+    void ValidateType(
+        const JsonSchemaKeywords& schema, JsonSchemaTypeMask allowedTypes,
+        const JsonValue& instance, const EvaluationFrame& frame)
     {
         if (ShouldStop() || !schema.contains("type"))
         {
@@ -1836,13 +1850,13 @@ private:
         }
         if ((allowedTypes & InstanceTypes(instance)) == 0)
         {
-            AddError(frame.instance, schema.Location("type"),
-                     "value does not match the required type");
+            AddError(
+                frame.instance, schema.Location("type"), "value does not match the required type");
         }
     }
 
-    void ValidateEnumAndConst(const JsonSchemaKeywords& schema, const JsonValue& instance,
-                              const EvaluationFrame& frame)
+    void ValidateEnumAndConst(
+        const JsonSchemaKeywords& schema, const JsonValue& instance, const EvaluationFrame& frame)
     {
         if (ShouldStop())
         {
@@ -1853,17 +1867,20 @@ private:
             if (!enumValue->is_array() ||
                 (m_dialect == JsonSchemaDialect::Draft7 && enumValue->as_array().empty()))
             {
-                AddError(frame.instance, schema.Location("enum"),
-                         m_dialect == JsonSchemaDialect::Draft7 ? "enum must be a non-empty array"
-                                                                : "enum must be an array");
+                AddError(
+                    frame.instance, schema.Location("enum"),
+                    m_dialect == JsonSchemaDialect::Draft7 ? "enum must be a non-empty array"
+                                                           : "enum must be an array");
             }
-            else if (std::none_of(enumValue->as_array().begin(), enumValue->as_array().end(),
-                                  [&instance](const JsonValue& candidate) {
-                                      return JsonSchemaEqual(candidate, instance);
-                                  }))
+            else if (
+                std::none_of(
+                    enumValue->as_array().begin(), enumValue->as_array().end(),
+                    [&instance](const JsonValue& candidate)
+                    { return JsonSchemaEqual(candidate, instance); }))
             {
-                AddError(frame.instance, schema.Location("enum"),
-                         "value is not one of the allowed values");
+                AddError(
+                    frame.instance, schema.Location("enum"),
+                    "value is not one of the allowed values");
             }
         }
         if (ShouldStop())
@@ -1873,13 +1890,15 @@ private:
         if (const auto* constValue = schema.if_contains("const");
             constValue != nullptr && !JsonSchemaEqual(*constValue, instance))
         {
-            AddError(frame.instance, schema.Location("const"),
-                     "value does not equal the required constant");
+            AddError(
+                frame.instance, schema.Location("const"),
+                "value does not equal the required constant");
         }
     }
 
-    void ValidateCompositions(const JsonSchemaKeywords& schema, const JsonValue& instance,
-                              const EvaluationFrame& frame, Evaluation& evaluation)
+    void ValidateCompositions(
+        const JsonSchemaKeywords& schema, const JsonValue& instance, const EvaluationFrame& frame,
+        Evaluation& evaluation)
     {
         if (ShouldStop())
         {
@@ -1950,9 +1969,9 @@ private:
         }
     }
 
-    void ValidateAlternative(const JsonSchemaKeywords& schema, Keyword keyword,
-                             const JsonValue& instance, const EvaluationFrame& frame,
-                             bool exactlyOne, Evaluation& evaluation)
+    void ValidateAlternative(
+        const JsonSchemaKeywords& schema, Keyword keyword, const JsonValue& instance,
+        const EvaluationFrame& frame, bool exactlyOne, Evaluation& evaluation)
     {
         if (ShouldStop())
         {
@@ -1967,8 +1986,9 @@ private:
         const auto keywordPath = schema.Location(keyword);
         if (!alternatives->is_array() || alternatives->as_array().empty())
         {
-            AddError(frame.instance, keywordPath,
-                     std::string(keyword.name) + " must be a non-empty array");
+            AddError(
+                frame.instance, keywordPath,
+                std::string(keyword.name) + " must be a non-empty array");
             return;
         }
 
@@ -1990,9 +2010,10 @@ private:
         }
         if ((!exactlyOne && matches == 0) || (exactlyOne && matches != 1))
         {
-            AddError(frame.instance, keywordPath,
-                     exactlyOne ? "value must match exactly one schema"
-                                : "value must match at least one schema");
+            AddError(
+                frame.instance, keywordPath,
+                exactlyOne ? "value must match exactly one schema"
+                           : "value must match at least one schema");
         }
         else
         {
@@ -2000,8 +2021,9 @@ private:
         }
     }
 
-    void ValidateObject(const JsonSchemaKeywords& schema, const JsonValue& instanceValue,
-                        const EvaluationFrame& frame, Evaluation& evaluation)
+    void ValidateObject(
+        const JsonSchemaKeywords& schema, const JsonValue& instanceValue,
+        const EvaluationFrame& frame, Evaluation& evaluation)
     {
         if (ShouldStop())
         {
@@ -2033,13 +2055,15 @@ private:
                     const auto& name = required->as_array()[index];
                     if (!name.is_string())
                     {
-                        AddError(frame.instance, keywordPath.Index(index),
-                                 "required property name must be a string");
+                        AddError(
+                            frame.instance, keywordPath.Index(index),
+                            "required property name must be a string");
                     }
                     else if (!instance.contains(ToStringView(name.as_string())))
                     {
-                        AddError(frame.instance.Property(ToStringView(name.as_string())),
-                                 keywordPath, "required property is missing");
+                        AddError(
+                            frame.instance.Property(ToStringView(name.as_string())), keywordPath,
+                            "required property is missing");
                     }
                 }
             }
@@ -2057,8 +2081,8 @@ private:
             Evaluation propertiesEvaluation;
             if (!propertiesValue->is_object())
             {
-                AddError(frame.instance, schema.Location("properties"),
-                         "properties must be an object");
+                AddError(
+                    frame.instance, schema.Location("properties"), "properties must be an object");
             }
             else
             {
@@ -2194,8 +2218,9 @@ private:
             const auto keywordPath = schema.Location("additionalProperties");
             if (!additional->is_bool() && !additional->is_object())
             {
-                AddError(frame.instance, keywordPath,
-                         "additionalProperties must be a boolean or schema");
+                AddError(
+                    frame.instance, keywordPath,
+                    "additionalProperties must be a boolean or schema");
                 return;
             }
             std::size_t index = 0;
@@ -2252,8 +2277,9 @@ private:
         }
     }
 
-    void ValidateDependencies(const JsonSchemaKeywords& schema, const JsonValue& instanceValue,
-                              const EvaluationFrame& frame, Evaluation& evaluation)
+    void ValidateDependencies(
+        const JsonSchemaKeywords& schema, const JsonValue& instanceValue,
+        const EvaluationFrame& frame, Evaluation& evaluation)
     {
         if (ShouldStop())
         {
@@ -2304,8 +2330,9 @@ private:
                         const auto requiredName = ToStringView(required.as_string());
                         if (!instance.contains(requiredName))
                         {
-                            AddError(frame.instance.Property(requiredName), dependencyPath,
-                                     "dependent property is missing");
+                            AddError(
+                                frame.instance.Property(requiredName), dependencyPath,
+                                "dependent property is missing");
                         }
                     }
                 }
@@ -2318,10 +2345,9 @@ private:
         }
     }
 
-    [[nodiscard]] std::size_t ValidateTupleItems(const JsonArray& schemas,
-                                                 const JsonArray& instance,
-                                                 const EvaluationFrame& frame,
-                                                 Evaluation& evaluation)
+    [[nodiscard]] std::size_t ValidateTupleItems(
+        const JsonArray& schemas, const JsonArray& instance, const EvaluationFrame& frame,
+        Evaluation& evaluation)
     {
         const auto errorsBefore = m_errorCount;
         Evaluation tupleEvaluation;
@@ -2343,8 +2369,9 @@ private:
         return count;
     }
 
-    void ValidateArray(const JsonSchemaKeywords& schema, const JsonArray& instance,
-                       const EvaluationFrame& frame, Evaluation& evaluation)
+    void ValidateArray(
+        const JsonSchemaKeywords& schema, const JsonArray& instance, const EvaluationFrame& frame,
+        Evaluation& evaluation)
     {
         if (ShouldStop())
         {
@@ -2383,8 +2410,8 @@ private:
             {
                 if (const auto duplicate = FindDuplicateIndex(instance))
                 {
-                    AddError(frame.instance.Item(*duplicate), keywordPath,
-                             "array items must be unique");
+                    AddError(
+                        frame.instance.Item(*duplicate), keywordPath, "array items must be unique");
                 }
             }
         }
@@ -2472,8 +2499,9 @@ private:
         }
     }
 
-    void ValidateContains(const JsonSchemaKeywords& schema, const JsonArray& instance,
-                          const EvaluationFrame& frame, Evaluation& evaluation)
+    void ValidateContains(
+        const JsonSchemaKeywords& schema, const JsonArray& instance, const EvaluationFrame& frame,
+        Evaluation& evaluation)
     {
         if (ShouldStop())
         {
@@ -2505,23 +2533,23 @@ private:
             }
         }
 
-        const auto* minContains = m_dialect != JsonSchemaDialect::Draft7
-                                      ? schema.if_contains("minContains")
-                                      : nullptr;
-        const auto* maxContains = m_dialect != JsonSchemaDialect::Draft7
-                                      ? schema.if_contains("maxContains")
-                                      : nullptr;
+        const auto* minContains =
+            m_dialect != JsonSchemaDialect::Draft7 ? schema.if_contains("minContains") : nullptr;
+        const auto* maxContains =
+            m_dialect != JsonSchemaDialect::Draft7 ? schema.if_contains("maxContains") : nullptr;
         const JsonValue count(matches);
         if (minContains != nullptr ? CompareNumbers(count, *minContains) < 0 : matches == 0)
         {
-            AddError(frame.instance,
-                     minContains != nullptr ? schema.Location("minContains") : keywordPath,
-                     "array contains fewer matching items than required");
+            AddError(
+                frame.instance,
+                minContains != nullptr ? schema.Location("minContains") : keywordPath,
+                "array contains fewer matching items than required");
         }
         else if (maxContains != nullptr && CompareNumbers(count, *maxContains) > 0)
         {
-            AddError(frame.instance, schema.Location("maxContains"),
-                     "array contains more matching items than allowed");
+            AddError(
+                frame.instance, schema.Location("maxContains"),
+                "array contains more matching items than allowed");
         }
         else if (m_dialect == JsonSchemaDialect::Draft2020_12)
         {
@@ -2529,8 +2557,8 @@ private:
         }
     }
 
-    void ValidateString(const JsonSchemaKeywords& schema, const JsonString& instance,
-                        const EvaluationFrame& frame)
+    void ValidateString(
+        const JsonSchemaKeywords& schema, const JsonString& instance, const EvaluationFrame& frame)
     {
         if (ShouldStop())
         {
@@ -2561,15 +2589,15 @@ private:
             {
                 if (!MatchesPattern(*expression, value, frame.instance, keywordPath))
                 {
-                    AddError(frame.instance, keywordPath,
-                             "string does not match the required pattern");
+                    AddError(
+                        frame.instance, keywordPath, "string does not match the required pattern");
                 }
             }
         }
     }
 
-    void ValidateNumber(const JsonSchemaKeywords& schema, const JsonValue& instance,
-                        const EvaluationFrame& frame)
+    void ValidateNumber(
+        const JsonSchemaKeywords& schema, const JsonValue& instance, const EvaluationFrame& frame)
     {
         if (ShouldStop())
         {
@@ -2608,23 +2636,26 @@ private:
                 const auto* divisor = m_references.FindDivisor(*multipleOf);
                 if (divisor == nullptr)
                 {
-                    AddEvaluationError(JsonSchemaValidationStatus::InternalError, frame.instance,
-                                       schema.Location("multipleOf"),
-                                       "compiled multipleOf divisor does not exist");
+                    AddEvaluationError(
+                        JsonSchemaValidationStatus::InternalError, frame.instance,
+                        schema.Location("multipleOf"),
+                        "compiled multipleOf divisor does not exist");
                     return;
                 }
                 isMultiple = IsDecimalMultiple(value.value(), *divisor);
             }
             if (!isMultiple)
             {
-                AddError(frame.instance, schema.Location("multipleOf"),
-                         "number is not a multiple of the required value");
+                AddError(
+                    frame.instance, schema.Location("multipleOf"),
+                    "number is not a multiple of the required value");
             }
         }
     }
 
-    void ValidateSizeKeyword(const JsonSchemaKeywords& schema, Keyword keyword, std::size_t actual,
-                             bool minimum, const EvaluationFrame& frame)
+    void ValidateSizeKeyword(
+        const JsonSchemaKeywords& schema, Keyword keyword, std::size_t actual, bool minimum,
+        const EvaluationFrame& frame)
     {
         if (ShouldStop())
         {
@@ -2637,22 +2668,24 @@ private:
         }
         if (!IsNonNegativeInteger(*constraint))
         {
-            AddError(frame.instance, schema.Location(keyword),
-                     std::string(keyword.name) + " must be a non-negative integer");
+            AddError(
+                frame.instance, schema.Location(keyword),
+                std::string(keyword.name) + " must be a non-negative integer");
             return;
         }
         const auto comparison = CompareNumbers(JsonValue(actual), *constraint);
         if ((minimum && comparison < 0) || (!minimum && comparison > 0))
         {
-            AddError(frame.instance, schema.Location(keyword),
-                     minimum ? "value has fewer elements than allowed"
-                             : "value has more elements than allowed");
+            AddError(
+                frame.instance, schema.Location(keyword),
+                minimum ? "value has fewer elements than allowed"
+                        : "value has more elements than allowed");
         }
     }
 
-    void ValidateNumberLimit(const JsonSchemaKeywords& schema, Keyword keyword,
-                             const JsonValue& instance, const EvaluationFrame& frame, bool maximum,
-                             bool exclusive)
+    void ValidateNumberLimit(
+        const JsonSchemaKeywords& schema, Keyword keyword, const JsonValue& instance,
+        const EvaluationFrame& frame, bool maximum, bool exclusive)
     {
         if (ShouldStop())
         {
@@ -2665,8 +2698,9 @@ private:
         }
         if (!IsNumber(*limit))
         {
-            AddError(frame.instance, schema.Location(keyword),
-                     std::string(keyword.name) + " must be a number");
+            AddError(
+                frame.instance, schema.Location(keyword),
+                std::string(keyword.name) + " must be a number");
             return;
         }
         const auto comparison = CompareNumbers(instance, *limit);
@@ -2679,9 +2713,10 @@ private:
                                    : (exclusive ? comparison <= 0 : comparison < 0);
         if (fails)
         {
-            AddError(frame.instance, schema.Location(keyword),
-                     maximum ? "number is greater than the allowed maximum"
-                             : "number is less than the allowed minimum");
+            AddError(
+                frame.instance, schema.Location(keyword),
+                maximum ? "number is greater than the allowed maximum"
+                        : "number is less than the allowed minimum");
         }
     }
 
@@ -2725,9 +2760,10 @@ private:
 
 } // namespace
 
-JsonSchema::JsonSchema(JsonSchemaDialect dialect,
-                       std::shared_ptr<const detail::JsonSchemaReferences> references)
-    : m_dialect(dialect), m_references(std::move(references))
+JsonSchema::JsonSchema(
+    JsonSchemaDialect dialect, std::shared_ptr<const detail::JsonSchemaReferences> references) :
+    m_dialect(dialect),
+    m_references(std::move(references))
 {
 }
 
@@ -2736,19 +2772,21 @@ Result<JsonSchema, JsonSchemaCompileError> JsonSchema::Compile(
 {
     if (!document)
     {
-        return Failure(JsonSchemaCompileError{
-            JsonSchemaCompileErrorCode::InvalidSchema, {}, {}, "root schema document is null"});
+        return Failure(
+            JsonSchemaCompileError{
+                JsonSchemaCompileErrorCode::InvalidSchema, {}, {}, "root schema document is null"});
     }
     const auto dialect = compileOptions.dialect;
     if (dialect != JsonSchemaDialect::Draft7 && dialect != JsonSchemaDialect::Draft2019_09 &&
         dialect != JsonSchemaDialect::Draft2020_12)
     {
-        return Failure(JsonSchemaCompileError{
-            JsonSchemaCompileErrorCode::InvalidDialect,
-            document->Uri(),
-            {},
-            "dialect option is not a valid JsonSchemaDialect value",
-        });
+        return Failure(
+            JsonSchemaCompileError{
+                JsonSchemaCompileErrorCode::InvalidDialect,
+                document->Uri(),
+                {},
+                "dialect option is not a valid JsonSchemaDialect value",
+            });
     }
 
     auto references = CompileReferences(document, dialect, compileOptions);
@@ -2757,8 +2795,9 @@ Result<JsonSchema, JsonSchemaCompileError> JsonSchema::Compile(
         return Failure(std::move(references.error()));
     }
     const auto resolvedDialect = references.value().Dialect();
-    return Success(JsonSchema(resolvedDialect, std::make_shared<const detail::JsonSchemaReferences>(
-                                                   std::move(references.value()))));
+    return Success(JsonSchema(
+        resolvedDialect,
+        std::make_shared<const detail::JsonSchemaReferences>(std::move(references.value()))));
 }
 
 JsonSchemaDialect JsonSchema::Dialect() const noexcept
@@ -2766,9 +2805,8 @@ JsonSchemaDialect JsonSchema::Dialect() const noexcept
     return m_dialect;
 }
 
-JsonSchemaValidationResult
-JsonSchema::Validate(const JsonValue& instance,
-                     const JsonSchemaValidationOptions& options) const
+JsonSchemaValidationResult JsonSchema::Validate(
+    const JsonValue& instance, const JsonSchemaValidationOptions& options) const
 {
     const auto& documents = m_references->Documents();
     JsonSchemaEvaluator::RegexMatchContext regexContext;

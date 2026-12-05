@@ -26,41 +26,35 @@ TEST(JsonSchemaRegex, WhitespaceCompatibility)
         bool includeUnderscore;
     };
     constexpr Pattern patterns[] = {
-        {R"(^\s$)", false, false},
-        {R"(^\S$)", true, false},
-        {R"(^[\s]$)", false, false},
-        {R"(^[^\S]$)", false, false},
-        {R"(^[\S]$)", true, false},
-        {R"(^[^\s]$)", true, false},
-        {R"(^[\s_]$)", false, true},
-        {R"(^[_\S]$)", true, true},
-        {R"(^[\s\S]$)", true, true},
+        {R"(^\s$)", false, false},    {R"(^\S$)", true, false},   {R"(^[\s]$)", false, false},
+        {R"(^[^\S]$)", false, false}, {R"(^[\S]$)", true, false}, {R"(^[^\s]$)", true, false},
+        {R"(^[\s_]$)", false, true},  {R"(^[_\S]$)", true, true}, {R"(^[\s\S]$)", true, true},
     };
     constexpr char32_t boundaries[] = {
         0x0009, 0x000d, 0x0020, 0x00a0, 0x1680, 0x2000, 0x200a,
         0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff,
     };
-    std::vector<char32_t> points = {0, 0x0085, 0x180e, U'_', U'a',
-                                   0xd7ff, 0xe000, 0x10000, 0x10ffff};
+    std::vector<char32_t> points = {0,      0x0085, 0x180e,  U'_',    U'a',
+                                    0xd7ff, 0xe000, 0x10000, 0x10ffff};
     for (const char32_t boundary : boundaries)
     {
         points.push_back(boundary - 1);
         points.push_back(boundary);
         points.push_back(boundary + 1);
     }
-    const auto isWhitespace = [](char32_t point) {
-        return (point >= 0x0009 && point <= 0x000d) || point == 0x0020 ||
-               point == 0x00a0 || point == 0x1680 ||
-               (point >= 0x2000 && point <= 0x200a) ||
-               point == 0x2028 || point == 0x2029 || point == 0x202f ||
-               point == 0x205f || point == 0x3000 || point == 0xfeff;
+    const auto isWhitespace = [](char32_t point)
+    {
+        return (point >= 0x0009 && point <= 0x000d) || point == 0x0020 || point == 0x00a0 ||
+               point == 0x1680 || (point >= 0x2000 && point <= 0x200a) || point == 0x2028 ||
+               point == 0x2029 || point == 0x202f || point == 0x205f || point == 0x3000 ||
+               point == 0xfeff;
     };
     for (const auto& pattern : patterns)
     {
         SCOPED_TRACE(pattern.text);
-        const auto compiled =
-            rad::JsonSchema::Compile(MakeJsonDocument(rad::JsonObject{{"pattern", pattern.text}}),
-                                     {.dialect = rad::JsonSchemaDialect::Draft2020_12});
+        const auto compiled = rad::JsonSchema::Compile(
+            MakeJsonDocument(rad::JsonObject{{"pattern", pattern.text}}),
+            {.dialect = rad::JsonSchemaDialect::Draft2020_12});
         ASSERT_TRUE(compiled) << compiled.error().message;
         for (const char32_t point : points)
         {
@@ -80,15 +74,9 @@ TEST(JsonSchemaRegex, WhitespaceCompatibility)
         std::string_view value;
     };
     constexpr Literal literals[] = {
-        {R"(^\\s$)", R"(\s)"},
-        {R"(^\Q\s\S\E$)", R"(\s\S)"},
-        {R"(^[\s\-]$)", "-"},
-        {R"(^[-\s]$)", "-"},
-        {R"(^[^\-\S]$)", " "},
-        {R"(^\[\s\]$)", "[ ]"},
-        {R"(^[[:digit:]\s]$)", " "},
-        {R"(^(?# [\s)\s$)", " "},
-        {R"(^\c[\s$)", "\x1b "},
+        {R"(^\\s$)", R"(\s)"},       {R"(^\Q\s\S\E$)", R"(\s\S)"}, {R"(^[\s\-]$)", "-"},
+        {R"(^[-\s]$)", "-"},         {R"(^[^\-\S]$)", " "},        {R"(^\[\s\]$)", "[ ]"},
+        {R"(^[[:digit:]\s]$)", " "}, {R"(^(?# [\s)\s$)", " "},     {R"(^\c[\s$)", "\x1b "},
     };
     for (const auto& literal : literals)
     {
@@ -102,9 +90,9 @@ TEST(JsonSchemaRegex, WhitespaceCompatibility)
     for (const auto* pattern : {R"([a-\s])", R"([\S-a])", R"([\s-\S])"})
     {
         SCOPED_TRACE(pattern);
-        const auto compiled =
-            rad::JsonSchema::Compile(MakeJsonDocument(rad::JsonObject{{"pattern", pattern}}),
-                                     {.dialect = rad::JsonSchemaDialect::Draft2020_12});
+        const auto compiled = rad::JsonSchema::Compile(
+            MakeJsonDocument(rad::JsonObject{{"pattern", pattern}}),
+            {.dialect = rad::JsonSchemaDialect::Draft2020_12});
         ASSERT_FALSE(compiled);
         EXPECT_EQ(compiled.error().code, rad::JsonSchemaCompileErrorCode::InvalidSchema);
     }
@@ -116,15 +104,17 @@ TEST(JsonSchemaRegex, CacheLifetimeAndConcurrency)
         const std::string rootUri = "https://example.com/root.json";
         rad::JsonSchemaCompileOptions options{.dialect = rad::JsonSchemaDialect::Draft2020_12};
         options.documents = {
-            MakeJsonDocument(rad::JsonObject{{"pattern", "^(r)(e)(m)(o)(t)(e)$"}},
-                             "https://example.com/remote.json"),
+            MakeJsonDocument(
+                rad::JsonObject{{"pattern", "^(r)(e)(m)(o)(t)(e)$"}},
+                "https://example.com/remote.json"),
         };
         return rad::JsonSchema::Compile(
             MakeJsonDocument(
                 rad::JsonObject{
                     {"properties",
-                     rad::JsonObject{{"local", rad::JsonObject{{"pattern", "^(local)$"}}},
-                                     {"remote", rad::JsonObject{{"$ref", "remote.json"}}}}},
+                     rad::JsonObject{
+                         {"local", rad::JsonObject{{"pattern", "^(local)$"}}},
+                         {"remote", rad::JsonObject{{"$ref", "remote.json"}}}}},
                     {"patternProperties",
                      rad::JsonObject{{"^x/~", rad::JsonObject{{"pattern", R"(^(ex)(tra)\1$)"}}}}},
                 },
@@ -151,17 +141,20 @@ TEST(JsonSchemaRegex, CacheLifetimeAndConcurrency)
     std::vector<std::future<bool>> workers;
     for (std::size_t worker = 0; worker < 4; ++worker)
     {
-        workers.push_back(std::async(std::launch::async, [schema = moved, valid, invalid]
-        {
-            for (std::size_t iteration = 0; iteration < 16; ++iteration)
-            {
-                if (!schema.Validate(valid) || schema.Validate(invalid).errors.size() != 3)
+        workers.push_back(
+            std::async(
+                std::launch::async,
+                [schema = moved, valid, invalid]
                 {
-                    return false;
-                }
-            }
-            return true;
-        }));
+                    for (std::size_t iteration = 0; iteration < 16; ++iteration)
+                    {
+                        if (!schema.Validate(valid) || schema.Validate(invalid).errors.size() != 3)
+                        {
+                            return false;
+                        }
+                    }
+                    return true;
+                }));
     }
     for (auto& worker : workers)
     {
@@ -197,8 +190,7 @@ TEST(JsonSchemaRegex, Limits)
         rad::JsonSchemaValidationOptions options;
         options.regex = testCase.restrictedLimits;
         const auto restricted = compiled.value().Validate(instance, options);
-        EXPECT_EQ(restricted.status,
-                  rad::JsonSchemaValidationStatus::RegexResourceLimitExceeded);
+        EXPECT_EQ(restricted.status, rad::JsonSchemaValidationStatus::RegexResourceLimitExceeded);
     }
 
     constexpr std::string_view pattern = "^((((((((((a+))))))))))$";
@@ -239,14 +231,16 @@ TEST(JsonSchemaRegex, Limits)
         const auto compiled =
             rad::JsonSchema::Compile(MakeJsonDocument(schema.schema, rootUri), compileOptions);
         ASSERT_TRUE(compiled) << compiled.error().message;
-        EXPECT_EQ(compiled.value().Validate(schema.instance).status,
-                  rad::JsonSchemaValidationStatus::Completed);
+        EXPECT_EQ(
+            compiled.value().Validate(schema.instance).status,
+            rad::JsonSchemaValidationStatus::Completed);
         for (const auto& limit : limits)
         {
             SCOPED_TRACE(limit.message);
-            SCOPED_TRACE(std::format("match={}, backtrackingDepth={}, heapKiB={}",
-                                     limit.limits.matchLimit, limit.limits.backtrackingDepthLimit,
-                                     limit.limits.heapLimitKiB));
+            SCOPED_TRACE(
+                std::format(
+                    "match={}, backtrackingDepth={}, heapKiB={}", limit.limits.matchLimit,
+                    limit.limits.backtrackingDepthLimit, limit.limits.heapLimitKiB));
             rad::JsonSchemaValidationOptions options;
             options.regex = limit.limits;
             options.maxErrors = 1;
@@ -254,13 +248,13 @@ TEST(JsonSchemaRegex, Limits)
             EXPECT_FALSE(result);
             ASSERT_EQ(result.errors.size(), 1);
             EXPECT_EQ(result.status, rad::JsonSchemaValidationStatus::RegexResourceLimitExceeded);
-            EXPECT_NE(result.errors.back().message.find(limit.message),
-                      std::string::npos);
+            EXPECT_NE(result.errors.back().message.find(limit.message), std::string::npos);
             EXPECT_EQ(result.errors.back().schemaPath, schema.path);
             EXPECT_EQ(result.errors.back().schemaUri, rootUri);
         }
-        EXPECT_EQ(compiled.value().Validate(schema.instance).status,
-                  rad::JsonSchemaValidationStatus::Completed);
+        EXPECT_EQ(
+            compiled.value().Validate(schema.instance).status,
+            rad::JsonSchemaValidationStatus::Completed);
     }
 
     const auto batch = rad::JsonSchema::Compile(
@@ -279,26 +273,27 @@ TEST(JsonSchemaRegex, Limits)
     for (std::size_t worker = 0; worker < 4; ++worker)
     {
         workers.push_back(
-            std::async(std::launch::async,
-                       [schema = compiled.value(), worker]
-                       {
-                           rad::JsonSchemaValidationOptions options;
-                           const bool expected = worker % 2 == 0;
-                           const auto expectedStatus =
-                               expected ? rad::JsonSchemaValidationStatus::Completed
-                                        : rad::JsonSchemaValidationStatus::RegexResourceLimitExceeded;
-                           options.regex.matchLimit = expected ? 2'000'000 : 0;
-                           for (std::size_t iteration = 0; iteration < 16; ++iteration)
-                           {
-                               const auto result = schema.Validate("aaaa", options);
-                               if (static_cast<bool>(result) != expected ||
-                                   result.status != expectedStatus)
-                               {
-                                   return false;
-                               }
-                           }
-                           return true;
-                       }));
+            std::async(
+                std::launch::async,
+                [schema = compiled.value(), worker]
+                {
+                    rad::JsonSchemaValidationOptions options;
+                    const bool expected = worker % 2 == 0;
+                    const auto expectedStatus =
+                        expected ? rad::JsonSchemaValidationStatus::Completed
+                                 : rad::JsonSchemaValidationStatus::RegexResourceLimitExceeded;
+                    options.regex.matchLimit = expected ? 2'000'000 : 0;
+                    for (std::size_t iteration = 0; iteration < 16; ++iteration)
+                    {
+                        const auto result = schema.Validate("aaaa", options);
+                        if (static_cast<bool>(result) != expected ||
+                            result.status != expectedStatus)
+                        {
+                            return false;
+                        }
+                    }
+                    return true;
+                }));
     }
     for (auto& worker : workers)
     {
@@ -307,9 +302,9 @@ TEST(JsonSchemaRegex, Limits)
 }
 TEST(JsonSchemaRegex, EvaluationFailure)
 {
-    const auto compiled =
-        rad::JsonSchema::Compile(MakeJsonDocument(rad::JsonObject{{"pattern", "."}}),
-                                 {.dialect = rad::JsonSchemaDialect::Draft2020_12});
+    const auto compiled = rad::JsonSchema::Compile(
+        MakeJsonDocument(rad::JsonObject{{"pattern", "."}}),
+        {.dialect = rad::JsonSchemaDialect::Draft2020_12});
     ASSERT_TRUE(compiled);
     for (const std::size_t maxErrors : {0U, 1U, 2U, 64U})
     {
@@ -321,17 +316,20 @@ TEST(JsonSchemaRegex, EvaluationFailure)
         ASSERT_EQ(result.errors.size(), 1);
         EXPECT_EQ(result.status, rad::JsonSchemaValidationStatus::RegexEvaluationFailed);
         EXPECT_EQ(result.errors.back().schemaPath, "/pattern");
-        EXPECT_NE(result.errors.back().message.find("regular expression matching failed"),
-                  std::string::npos);
+        EXPECT_NE(
+            result.errors.back().message.find("regular expression matching failed"),
+            std::string::npos);
     }
 }
 
 TEST(JsonSchemaRegex, ErrorLimitSkipsEvaluation)
 {
     const auto compiled = rad::JsonSchema::Compile(
-        MakeJsonDocument(rad::JsonObject{{"enum", rad::JsonArray{"different"}},
-                                         {"minLength", 5},
-                                         {"pattern", "^((((((((((a+))))))))))$"}}),
+        MakeJsonDocument(
+            rad::JsonObject{
+                {"enum", rad::JsonArray{"different"}},
+                {"minLength", 5},
+                {"pattern", "^((((((((((a+))))))))))$"}}),
         {.dialect = rad::JsonSchemaDialect::Draft2020_12});
     ASSERT_TRUE(compiled);
     for (const std::size_t maxErrors : {0U, 1U, 2U, 3U, 64U})
@@ -345,9 +343,10 @@ TEST(JsonSchemaRegex, ErrorLimitSkipsEvaluation)
         const std::size_t expectedErrors = maxErrors <= 1 ? 1 : maxErrors == 2 ? 2 : 3;
         ASSERT_EQ(result.errors.size(), expectedErrors);
         EXPECT_EQ(result.errors.front().schemaPath, "/enum");
-        EXPECT_EQ(result.status, maxErrors <= 2
-                                     ? rad::JsonSchemaValidationStatus::MaxErrorsReached
-                                     : rad::JsonSchemaValidationStatus::RegexResourceLimitExceeded);
+        EXPECT_EQ(
+            result.status, maxErrors <= 2
+                               ? rad::JsonSchemaValidationStatus::MaxErrorsReached
+                               : rad::JsonSchemaValidationStatus::RegexResourceLimitExceeded);
         if (maxErrors > 2)
         {
             EXPECT_EQ(result.errors.back().schemaPath, "/pattern");

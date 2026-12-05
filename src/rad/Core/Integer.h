@@ -147,8 +147,8 @@ template <UnsignedInteger T>
 
 // Replaces `count` bits in destination starting at `start` with low bits from source.
 template <UnsignedInteger T>
-[[nodiscard]] constexpr T ReplaceBits(T destination, T source, std::size_t start,
-                                      std::size_t count) noexcept
+[[nodiscard]] constexpr T ReplaceBits(
+    T destination, T source, std::size_t start, std::size_t count) noexcept
 {
     assert(count <= BitCount<T>);
     assert(start <= BitCount<T> - count);

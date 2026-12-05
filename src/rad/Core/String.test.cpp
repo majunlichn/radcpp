@@ -12,16 +12,18 @@
 
 TEST(String, Split)
 {
-    EXPECT_EQ(rad::StrSplit("alpha,beta,gamma", ","),
-              (std::vector<std::string>{"alpha", "beta", "gamma"}));
-    EXPECT_EQ(rad::StrSplit("alpha,,gamma,", ","),
-              (std::vector<std::string>{"alpha", "", "gamma", ""}));
-    EXPECT_EQ(rad::StrSplit("alpha,,gamma,", ",", true),
-              (std::vector<std::string>{"alpha", "gamma"}));
-    EXPECT_EQ(rad::StrSplit("alpha;beta,gamma", ",;"),
-              (std::vector<std::string>{"alpha", "beta", "gamma"}));
-    EXPECT_EQ(rad::StrSplit(";alpha,,gamma;", ",;", true),
-              (std::vector<std::string>{"alpha", "gamma"}));
+    EXPECT_EQ(
+        rad::StrSplit("alpha,beta,gamma", ","),
+        (std::vector<std::string>{"alpha", "beta", "gamma"}));
+    EXPECT_EQ(
+        rad::StrSplit("alpha,,gamma,", ","), (std::vector<std::string>{"alpha", "", "gamma", ""}));
+    EXPECT_EQ(
+        rad::StrSplit("alpha,,gamma,", ",", true), (std::vector<std::string>{"alpha", "gamma"}));
+    EXPECT_EQ(
+        rad::StrSplit("alpha;beta,gamma", ",;"),
+        (std::vector<std::string>{"alpha", "beta", "gamma"}));
+    EXPECT_EQ(
+        rad::StrSplit(";alpha,,gamma;", ",;", true), (std::vector<std::string>{"alpha", "gamma"}));
     EXPECT_EQ(rad::StrSplit("alpha", ""), (std::vector<std::string>{"alpha"}));
 }
 
@@ -40,8 +42,10 @@ TEST(String, Equal)
     EXPECT_FALSE(rad::StrEqual("alpha", "alphabet"));
 
     const std::string embeddedNull{"alpha\0tail", 10};
-    EXPECT_TRUE(rad::StrEqual(std::string_view{embeddedNull.data(), embeddedNull.size()},
-                              std::string_view{"alpha\0tail", 10}));
+    EXPECT_TRUE(
+        rad::StrEqual(
+            std::string_view{embeddedNull.data(), embeddedNull.size()},
+            std::string_view{"alpha\0tail", 10}));
 }
 
 TEST(String, CaseInsensitiveEqual)
@@ -52,8 +56,10 @@ TEST(String, CaseInsensitiveEqual)
     EXPECT_FALSE(rad::StrCaseEqual("alpha", "beta"));
 
     const std::string embeddedNull{"alpha\0tail", 10};
-    EXPECT_TRUE(rad::StrCaseEqual(std::string_view{embeddedNull.data(), embeddedNull.size()},
-                                  std::string_view{"ALPHA\0TAIL", 10}));
+    EXPECT_TRUE(
+        rad::StrCaseEqual(
+            std::string_view{embeddedNull.data(), embeddedNull.size()},
+            std::string_view{"ALPHA\0TAIL", 10}));
 }
 
 TEST(String, Compare)
@@ -84,9 +90,11 @@ TEST(String, CaseInsensitiveCompare)
     EXPECT_EQ(rad::StrCaseCmp(std::string_view{nonNullTerminated.data(), 5}, "ALPHA"), 0);
 
     const std::string embeddedNull{"alpha\0tail", 10};
-    EXPECT_EQ(rad::StrCaseCmp(std::string_view{embeddedNull.data(), embeddedNull.size()},
-                              std::string_view{"ALPHA\0TAIL", 10}),
-              0);
+    EXPECT_EQ(
+        rad::StrCaseCmp(
+            std::string_view{embeddedNull.data(), embeddedNull.size()},
+            std::string_view{"ALPHA\0TAIL", 10}),
+        0);
 }
 
 TEST(String, ToUpper)
@@ -120,12 +128,14 @@ TEST(String, RangeToString)
     EXPECT_EQ(rad::RangeToString(std::views::iota(0, 4)), "0, 1, 2, 3");
 
     EXPECT_EQ(rad::RangeToString(std::vector<int>{}, ", ", [](int x) { return x; }), "");
-    EXPECT_EQ(rad::RangeToString(std::vector<int>{1, 2, 3}, ", ", [](int x) { return x * 10; }),
-              "10, 20, 30");
+    EXPECT_EQ(
+        rad::RangeToString(std::vector<int>{1, 2, 3}, ", ", [](int x) { return x * 10; }),
+        "10, 20, 30");
     EXPECT_EQ(rad::RangeToString(std::vector<int>{1, 2, 3}, "|", [](int x) { return x; }), "1|2|3");
-    EXPECT_EQ(rad::RangeToString(std::vector<int>{1, 2, 3}, ", ",
-                                 [](int x) { return std::to_string(x * 10); }),
-              "10, 20, 30");
+    EXPECT_EQ(
+        rad::RangeToString(
+            std::vector<int>{1, 2, 3}, ", ", [](int x) { return std::to_string(x * 10); }),
+        "10, 20, 30");
 }
 
 TEST(String, ToBool)
@@ -221,8 +231,12 @@ TEST(String, IsDomainRFC1035AndRFC1123)
         {"[127.0.0.1]", false, false},
         {"::1", false, false},
         {"[::1]", false, false},
-        {"b\xC3\xBC" "cher.example", false, false},
-        {"example\xE3\x80\x82" "com", false, false},
+        {"b\xC3\xBC"
+         "cher.example",
+         false, false},
+        {"example\xE3\x80\x82"
+         "com",
+         false, false},
         {"example.\xFF", false, false},
     };
     for (const auto& test : cases)

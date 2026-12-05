@@ -41,8 +41,8 @@ TEST(BFloat16, Conversion)
     EXPECT_EQ(rad::BFloat16{-std::numeric_limits<float>::infinity()}.Bits(), 0xFF80);
     EXPECT_EQ(rad::BFloat16{std::numeric_limits<float>::quiet_NaN()}.Bits(), 0x7FC0);
     EXPECT_EQ(rad::bf16_from_fp32_round_to_zero(std::numeric_limits<float>::quiet_NaN()), 0x7FC0);
-    EXPECT_EQ(rad::bf16_from_fp32_round_to_nearest_even(std::numeric_limits<float>::quiet_NaN()),
-              0x7FC0);
+    EXPECT_EQ(
+        rad::bf16_from_fp32_round_to_nearest_even(std::numeric_limits<float>::quiet_NaN()), 0x7FC0);
 }
 
 TEST(BFloat16, ConversionRoundTrip)
@@ -125,8 +125,9 @@ TEST(BFloat16, SpecialValues)
     EXPECT_TRUE(positiveZero == negativeZero);
     EXPECT_FALSE(quietNaN == quietNaN);
     EXPECT_TRUE(quietNaN != quietNaN);
-    EXPECT_FLOAT_EQ(static_cast<float>(std::numeric_limits<rad::BFloat16>::min()),
-                    std::numeric_limits<float>::min());
+    EXPECT_FLOAT_EQ(
+        static_cast<float>(std::numeric_limits<rad::BFloat16>::min()),
+        std::numeric_limits<float>::min());
 
     std::ostringstream stream;
     stream << rad::BFloat16{1.5f};

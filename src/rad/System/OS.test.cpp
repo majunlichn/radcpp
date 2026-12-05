@@ -32,10 +32,11 @@ TEST(OS, ProcessAndPathQueries)
     EXPECT_TRUE(dotExtension.empty());
 
 #if defined(RAD_OS_WINDOWS)
-    EXPECT_EQ(rad::os::path::normcase(rad::os::path::commonpath({R"(C:\Foo\a)", R"(c:\foo\b)"})),
-              R"(c:\foo)");
-    EXPECT_THROW((void)rad::os::path::commonpath({R"(C:\foo)", R"(D:\foo)"}),
-                 std::invalid_argument);
+    EXPECT_EQ(
+        rad::os::path::normcase(rad::os::path::commonpath({R"(C:\Foo\a)", R"(c:\foo\b)"})),
+        R"(c:\foo)");
+    EXPECT_THROW(
+        (void)rad::os::path::commonpath({R"(C:\foo)", R"(D:\foo)"}), std::invalid_argument);
 
     const auto [drive, tail] = rad::os::path::splitdrive(R"(\\server\share\directory)");
     EXPECT_EQ(drive, R"(\\server\share)");
@@ -70,8 +71,8 @@ TEST(OS, UserDirectories)
     }
 #else
     const rad::FilePath home(rad::os::getenv("HOME").value_or(""));
-    const auto expectDirectory = [](const rad::Result<rad::FilePath>& result,
-                                    const rad::FilePath& expected)
+    const auto expectDirectory =
+        [](const rad::Result<rad::FilePath>& result, const rad::FilePath& expected)
     {
         ASSERT_TRUE(result) << result.error().message();
         EXPECT_EQ(result.value(), expected);

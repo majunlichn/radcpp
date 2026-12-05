@@ -14,8 +14,8 @@ namespace
            path.native().find(FilePath::value_type{}) == FilePath::string_type::npos;
 }
 
-[[nodiscard]] std::filesystem::file_status QueryStatus(const FilePath& path,
-                                                       std::error_code& ec) noexcept
+[[nodiscard]] std::filesystem::file_status QueryStatus(
+    const FilePath& path, std::error_code& ec) noexcept
 {
     if (!IsValidPath(path))
     {

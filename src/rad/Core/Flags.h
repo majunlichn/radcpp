@@ -136,7 +136,7 @@ public:
 
 private:
     Mask m_mask = 0;
-};
+}; // class Flags
 
 template <typename BitType>
 constexpr Flags<BitType> operator&(BitType bit, Flags<BitType> flags) noexcept

@@ -40,8 +40,8 @@ TEST(Time, ParseISO8601)
 {
     const auto epoch = std::chrono::system_clock::time_point{};
     EXPECT_EQ(rad::ParseTimeISO8601("1970-01-01T00:00:00Z"), epoch);
-    EXPECT_EQ(rad::ParseTimeISO8601("1970-01-01T08:00:00.123+08:00"),
-              epoch + rad::Milliseconds{123});
+    EXPECT_EQ(
+        rad::ParseTimeISO8601("1970-01-01T08:00:00.123+08:00"), epoch + rad::Milliseconds{123});
     EXPECT_EQ(rad::ParseTimeISO8601("1969-12-31T19:00:00-05:00"), epoch);
 
     EXPECT_FALSE(rad::ParseTimeISO8601("2026-07-23T10:00:00"));
@@ -55,8 +55,8 @@ TEST(Time, UnixMillisecondsConversion)
 {
     const auto time = rad::FromUnixTimeMilliseconds(1234);
     ASSERT_TRUE(time.has_value());
-    EXPECT_EQ(std::chrono::duration_cast<rad::Milliseconds>(time->time_since_epoch()).count(),
-              1234);
+    EXPECT_EQ(
+        std::chrono::duration_cast<rad::Milliseconds>(time->time_since_epoch()).count(), 1234);
 
     using ClockDuration = std::chrono::system_clock::duration;
     if constexpr (std::ratio_less_equal_v<ClockDuration::period, rad::Milliseconds::period>)

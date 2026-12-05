@@ -36,8 +36,8 @@ enum class HashTag : std::uint64_t
 
 [[nodiscard]] std::uint64_t HashString(std::string_view value) noexcept
 {
-    return XXH3_64bits_withSeed(value.data(), value.size(),
-                               static_cast<std::uint64_t>(HashTag::String));
+    return XXH3_64bits_withSeed(
+        value.data(), value.size(), static_cast<std::uint64_t>(HashTag::String));
 }
 
 [[nodiscard]] std::uint64_t HashSignedInteger(std::int64_t value) noexcept
@@ -76,8 +76,8 @@ enum class HashTag : std::uint64_t
     return TaggedHash(HashTag::Double, std::bit_cast<std::uint64_t>(number));
 }
 
-[[nodiscard]] std::uint64_t HashObject(std::size_t size, std::uint64_t sum,
-                                     std::uint64_t unorderedHash) noexcept
+[[nodiscard]] std::uint64_t HashObject(
+    std::size_t size, std::uint64_t sum, std::uint64_t unorderedHash) noexcept
 {
     return Combine(Combine(TaggedHash(HashTag::Object, size), sum), unorderedHash);
 }

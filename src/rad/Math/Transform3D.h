@@ -85,10 +85,10 @@ using Viewportd = Viewport<double>;
 [[nodiscard]] Matrix4f ScaleMatrix(const Vector3f& scale);
 [[nodiscard]] Matrix4d ScaleMatrix(const Vector3d& scale);
 // Returns T * R * S, including negative or zero scale factors.
-[[nodiscard]] Matrix4f ComposeTRS(const Vector3f& translation, const Quaternionf& rotation,
-                                  const Vector3f& scale);
-[[nodiscard]] Matrix4d ComposeTRS(const Vector3d& translation, const Quaterniond& rotation,
-                                  const Vector3d& scale);
+[[nodiscard]] Matrix4f ComposeTRS(
+    const Vector3f& translation, const Quaternionf& rotation, const Vector3f& scale);
+[[nodiscard]] Matrix4d ComposeTRS(
+    const Vector3d& translation, const Quaterniond& rotation, const Vector3d& scale);
 
 // These accept affine matrices only. Points use w = 1, directions use w = 0.
 [[nodiscard]] Vector3f TransformPoint(const Matrix4f& transform, const Vector3f& point);
@@ -120,32 +120,36 @@ using Viewportd = Viewport<double>;
 
 // fovY is the vertical field of view in (0, Pi). aspect > 0; 0 < zNear < zFar.
 // Depth range is explicit; no implicit Vulkan Y flip or reversed-Z.
-[[nodiscard]] Matrix4f PerspectiveRH(float fovY, float aspect, float zNear, float zFar,
-                                     ClipDepth depth);
-[[nodiscard]] Matrix4d PerspectiveRH(double fovY, double aspect, double zNear, double zFar,
-                                     ClipDepth depth);
-[[nodiscard]] Matrix4f PerspectiveLH(float fovY, float aspect, float zNear, float zFar,
-                                     ClipDepth depth);
-[[nodiscard]] Matrix4d PerspectiveLH(double fovY, double aspect, double zNear, double zFar,
-                                     ClipDepth depth);
+[[nodiscard]] Matrix4f PerspectiveRH(
+    float fovY, float aspect, float zNear, float zFar, ClipDepth depth);
+[[nodiscard]] Matrix4d PerspectiveRH(
+    double fovY, double aspect, double zNear, double zFar, ClipDepth depth);
+[[nodiscard]] Matrix4f PerspectiveLH(
+    float fovY, float aspect, float zNear, float zFar, ClipDepth depth);
+[[nodiscard]] Matrix4d PerspectiveLH(
+    double fovY, double aspect, double zNear, double zFar, ClipDepth depth);
 // Off-center perspective bounds on the near plane: left < right, bottom < top.
-[[nodiscard]] Matrix4f FrustumRH(float left, float right, float bottom, float top, float zNear,
-                                 float zFar, ClipDepth depth);
-[[nodiscard]] Matrix4d FrustumRH(double left, double right, double bottom, double top, double zNear,
-                                 double zFar, ClipDepth depth);
-[[nodiscard]] Matrix4f FrustumLH(float left, float right, float bottom, float top, float zNear,
-                                 float zFar, ClipDepth depth);
-[[nodiscard]] Matrix4d FrustumLH(double left, double right, double bottom, double top, double zNear,
-                                 double zFar, ClipDepth depth);
+[[nodiscard]] Matrix4f FrustumRH(
+    float left, float right, float bottom, float top, float zNear, float zFar, ClipDepth depth);
+[[nodiscard]] Matrix4d FrustumRH(
+    double left, double right, double bottom, double top, double zNear, double zFar,
+    ClipDepth depth);
+[[nodiscard]] Matrix4f FrustumLH(
+    float left, float right, float bottom, float top, float zNear, float zFar, ClipDepth depth);
+[[nodiscard]] Matrix4d FrustumLH(
+    double left, double right, double bottom, double top, double zNear, double zFar,
+    ClipDepth depth);
 // Orthographic distances satisfy 0 <= zNear < zFar.
-[[nodiscard]] Matrix4f OrthographicRH(float left, float right, float bottom, float top, float zNear,
-                                      float zFar, ClipDepth depth);
-[[nodiscard]] Matrix4d OrthographicRH(double left, double right, double bottom, double top,
-                                      double zNear, double zFar, ClipDepth depth);
-[[nodiscard]] Matrix4f OrthographicLH(float left, float right, float bottom, float top, float zNear,
-                                      float zFar, ClipDepth depth);
-[[nodiscard]] Matrix4d OrthographicLH(double left, double right, double bottom, double top,
-                                      double zNear, double zFar, ClipDepth depth);
+[[nodiscard]] Matrix4f OrthographicRH(
+    float left, float right, float bottom, float top, float zNear, float zFar, ClipDepth depth);
+[[nodiscard]] Matrix4d OrthographicRH(
+    double left, double right, double bottom, double top, double zNear, double zFar,
+    ClipDepth depth);
+[[nodiscard]] Matrix4f OrthographicLH(
+    float left, float right, float bottom, float top, float zNear, float zFar, ClipDepth depth);
+[[nodiscard]] Matrix4d OrthographicLH(
+    double left, double right, double bottom, double top, double zNear, double zFar,
+    ClipDepth depth);
 
 ////////////////////////////////////////////////////////////////////////////////
 // Projection and unprojection
@@ -159,22 +163,22 @@ using Viewportd = Viewport<double>;
 [[nodiscard]] Vector3d UnprojectFromNdc(const Matrix4d& clipToWorld, const Vector3d& ndc);
 [[nodiscard]] Result<Vector3f> TryProjectToNdc(const Matrix4f& worldToClip, const Vector3f& point);
 [[nodiscard]] Result<Vector3d> TryProjectToNdc(const Matrix4d& worldToClip, const Vector3d& point);
-[[nodiscard]] Result<Vector3f> TryUnprojectFromNdc(const Matrix4f& clipToWorld,
-                                                   const Vector3f& ndc);
-[[nodiscard]] Result<Vector3d> TryUnprojectFromNdc(const Matrix4d& clipToWorld,
-                                                   const Vector3d& ndc);
+[[nodiscard]] Result<Vector3f> TryUnprojectFromNdc(
+    const Matrix4f& clipToWorld, const Vector3f& ndc);
+[[nodiscard]] Result<Vector3d> TryUnprojectFromNdc(
+    const Matrix4d& clipToWorld, const Vector3d& ndc);
 
 // Window coordinates are continuous (no half-pixel offset).
 // width > 0, height != 0 and minDepth < maxDepth; results are not clamped.
 // window.y = viewport.y + (ndc.y + 1) * viewport.height / 2.
-[[nodiscard]] Vector3f ProjectToViewport(const Matrix4f& worldToClip, const Vector3f& point,
-                                         const Viewportf& viewport, ClipDepth depth);
-[[nodiscard]] Vector3d ProjectToViewport(const Matrix4d& worldToClip, const Vector3d& point,
-                                         const Viewportd& viewport, ClipDepth depth);
-[[nodiscard]] Vector3f UnprojectFromViewport(const Matrix4f& clipToWorld, const Vector3f& point,
-                                             const Viewportf& viewport, ClipDepth depth);
-[[nodiscard]] Vector3d UnprojectFromViewport(const Matrix4d& clipToWorld, const Vector3d& point,
-                                             const Viewportd& viewport, ClipDepth depth);
+[[nodiscard]] Vector3f ProjectToViewport(
+    const Matrix4f& worldToClip, const Vector3f& point, const Viewportf& viewport, ClipDepth depth);
+[[nodiscard]] Vector3d ProjectToViewport(
+    const Matrix4d& worldToClip, const Vector3d& point, const Viewportd& viewport, ClipDepth depth);
+[[nodiscard]] Vector3f UnprojectFromViewport(
+    const Matrix4f& clipToWorld, const Vector3f& point, const Viewportf& viewport, ClipDepth depth);
+[[nodiscard]] Vector3d UnprojectFromViewport(
+    const Matrix4d& clipToWorld, const Vector3d& point, const Viewportd& viewport, ClipDepth depth);
 
 ////////////////////////////////////////////////////////////////////////////////
 // Eigen expression adapters (evaluate once, then call the compiled overload)
@@ -212,8 +216,8 @@ template <FloatingPointVector Derived>
 }
 
 template <FloatingPointMatrix M, FloatingPointVector V>
-    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) &&
-             VectorOfSize<V, 3> && std::same_as<typename M::Scalar, typename V::Scalar>
+    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) && VectorOfSize<V, 3> &&
+             std::same_as<typename M::Scalar, typename V::Scalar>
 [[nodiscard]] auto TransformPoint(const M& transform, const V& point)
 {
     using T = typename M::Scalar;
@@ -221,8 +225,8 @@ template <FloatingPointMatrix M, FloatingPointVector V>
 }
 
 template <FloatingPointMatrix M, FloatingPointVector V>
-    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) &&
-             VectorOfSize<V, 3> && std::same_as<typename M::Scalar, typename V::Scalar>
+    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) && VectorOfSize<V, 3> &&
+             std::same_as<typename M::Scalar, typename V::Scalar>
 [[nodiscard]] auto TransformDirection(const M& transform, const V& direction)
 {
     using T = typename M::Scalar;
@@ -230,8 +234,8 @@ template <FloatingPointMatrix M, FloatingPointVector V>
 }
 
 template <FloatingPointMatrix M, FloatingPointVector V>
-    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) &&
-             VectorOfSize<V, 3> && std::same_as<typename M::Scalar, typename V::Scalar>
+    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) && VectorOfSize<V, 3> &&
+             std::same_as<typename M::Scalar, typename V::Scalar>
 [[nodiscard]] auto TransformNormal(const M& transform, const V& normal)
 {
     using T = typename M::Scalar;
@@ -280,8 +284,8 @@ template <FloatingPointVector E, FloatingPointVector C, FloatingPointVector U>
 }
 
 template <FloatingPointMatrix M, FloatingPointVector V>
-    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) &&
-             VectorOfSize<V, 3> && std::same_as<typename M::Scalar, typename V::Scalar>
+    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) && VectorOfSize<V, 3> &&
+             std::same_as<typename M::Scalar, typename V::Scalar>
 [[nodiscard]] auto ProjectToNdc(const M& worldToClip, const V& point)
 {
     using T = typename M::Scalar;
@@ -289,8 +293,8 @@ template <FloatingPointMatrix M, FloatingPointVector V>
 }
 
 template <FloatingPointMatrix M, FloatingPointVector V>
-    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) &&
-             VectorOfSize<V, 3> && std::same_as<typename M::Scalar, typename V::Scalar>
+    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) && VectorOfSize<V, 3> &&
+             std::same_as<typename M::Scalar, typename V::Scalar>
 [[nodiscard]] auto UnprojectFromNdc(const M& clipToWorld, const V& ndc)
 {
     using T = typename M::Scalar;
@@ -298,8 +302,8 @@ template <FloatingPointMatrix M, FloatingPointVector V>
 }
 
 template <FloatingPointMatrix M, FloatingPointVector V>
-    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) &&
-             VectorOfSize<V, 3> && std::same_as<typename M::Scalar, typename V::Scalar>
+    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) && VectorOfSize<V, 3> &&
+             std::same_as<typename M::Scalar, typename V::Scalar>
 [[nodiscard]] auto TryProjectToNdc(const M& worldToClip, const V& point)
 {
     using T = typename M::Scalar;
@@ -307,8 +311,8 @@ template <FloatingPointMatrix M, FloatingPointVector V>
 }
 
 template <FloatingPointMatrix M, FloatingPointVector V>
-    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) &&
-             VectorOfSize<V, 3> && std::same_as<typename M::Scalar, typename V::Scalar>
+    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) && VectorOfSize<V, 3> &&
+             std::same_as<typename M::Scalar, typename V::Scalar>
 [[nodiscard]] auto TryUnprojectFromNdc(const M& clipToWorld, const V& ndc)
 {
     using T = typename M::Scalar;

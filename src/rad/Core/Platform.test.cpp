@@ -81,8 +81,9 @@ constexpr const char* GetCompilerName()
 
 TEST(Platform, CompilerArchitectureAndOS)
 {
-    std::cout << std::format("Compiled by {} target {} for {}\n", GetCompilerName(),
-                             GetArchitectureName(), GetOperatingSystemName());
+    std::cout << std::format(
+        "Compiled by {} target {} for {}\n", GetCompilerName(), GetArchitectureName(),
+        GetOperatingSystemName());
 
 #if defined(RAD_ARCH_X86_64)
     EXPECT_TRUE(RAD_COMPILED_X86_SSE);

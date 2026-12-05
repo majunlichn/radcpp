@@ -101,8 +101,8 @@ public:
     [[nodiscard]] bool ReadLine(std::string& line);
 
     // Flushes pending writes before seeking. An unrecognized origin returns invalid_argument.
-    [[nodiscard]] Result<void> Seek(std::int64_t offset,
-                                   FileSeekOrigin origin = FileSeekOrigin::Begin) noexcept;
+    [[nodiscard]] Result<void> Seek(
+        std::int64_t offset, FileSeekOrigin origin = FileSeekOrigin::Begin) noexcept;
     [[nodiscard]] Result<std::uint64_t> Position() noexcept;
     // Size in bytes of the opened file, even if its path has since been replaced.
     // Flushes pending writes first and may return a write error.
@@ -116,8 +116,7 @@ public:
     // True after a read encounters EOF; does not predict whether the next read will.
     [[nodiscard]] bool Eof() const noexcept;
 
-    [[nodiscard]] static Result<std::vector<std::byte>> ReadAllBytes(
-        const FilePath& path) noexcept;
+    [[nodiscard]] static Result<std::vector<std::byte>> ReadAllBytes(const FilePath& path) noexcept;
     // Returns the raw bytes as a string, without encoding validation or newline conversion.
     [[nodiscard]] static Result<std::string> ReadAllText(const FilePath& path) noexcept;
     [[nodiscard]] static Result<std::vector<std::string>> ReadAllLines(
@@ -133,15 +132,15 @@ public:
     // If the destination check finds a directory, returns is_a_directory; other non-regular
     // destinations and invalid path arguments return invalid_argument.
     // A file_exists error can refer to a temporary name, not to the destination.
-    [[nodiscard]] static Result<void> WriteBytes(const FilePath& path,
-                                                 Span<const std::byte> content) noexcept;
-    [[nodiscard]] static Result<void> WriteText(const FilePath& path,
-                                                std::string_view content) noexcept;
+    [[nodiscard]] static Result<void> WriteBytes(
+        const FilePath& path, Span<const std::byte> content) noexcept;
+    [[nodiscard]] static Result<void> WriteText(
+        const FilePath& path, std::string_view content) noexcept;
     // Appends without guaranteeing that one call is atomic against concurrent writers.
-    [[nodiscard]] static Result<void> AppendBytes(const FilePath& path,
-                                                  Span<const std::byte> content) noexcept;
-    [[nodiscard]] static Result<void> AppendText(const FilePath& path,
-                                                 std::string_view content) noexcept;
+    [[nodiscard]] static Result<void> AppendBytes(
+        const FilePath& path, Span<const std::byte> content) noexcept;
+    [[nodiscard]] static Result<void> AppendText(
+        const FilePath& path, std::string_view content) noexcept;
 
     // Fast checksums for comparison and integrity checks; neither is cryptographically secure.
     [[nodiscard]] static std::optional<std::uint32_t> Crc32(const FilePath& path) noexcept;
@@ -160,8 +159,8 @@ private:
         const FilePath& absoluteParent, bool forAtomicReplacement,
         FilePath::value_type excludedDigit = {}) noexcept;
     // Requires a closed File. Takes ownership of the descriptor even on failure.
-    [[nodiscard]] Result<void> AdoptDescriptor(int descriptor, FilePath path,
-                                               FileAccess access) noexcept;
+    [[nodiscard]] Result<void> AdoptDescriptor(
+        int descriptor, FilePath path, FileAccess access) noexcept;
     [[nodiscard]] Result<void> PrepareRead(bool transferBytes = true) noexcept;
     [[nodiscard]] Result<void> PrepareWrite(bool transferBytes) noexcept;
 

@@ -156,8 +156,8 @@ Result<Quaternion<T>> Between(const Vector3<T>& from, const Vector3<T>& to)
 }
 
 template <typename T>
-Result<Quaternion<T>> Interpolate(const Quaternion<T>& from, const Quaternion<T>& to, T t,
-                                  bool spherical)
+Result<Quaternion<T>> Interpolate(
+    const Quaternion<T>& from, const Quaternion<T>& to, T t, bool spherical)
 {
     if (!IsUnit(from) || !IsUnit(to) || !std::isfinite(t) || t < T{0} || t > T{1})
     {
@@ -188,8 +188,8 @@ Result<Matrix3<T>> Rotation3(const Quaternion<T>& rotation)
 }
 
 template <typename T>
-Result<Matrix4<T>> TRS(const Vector3<T>& translation, const Quaternion<T>& rotation,
-                       const Vector3<T>& scale)
+Result<Matrix4<T>> TRS(
+    const Vector3<T>& translation, const Quaternion<T>& rotation, const Vector3<T>& scale)
 {
     if (!translation.allFinite() || !scale.allFinite())
     {
@@ -260,8 +260,8 @@ Result<Matrix3<T>> Normal(const Matrix4<T>& transform)
 }
 
 template <typename T>
-Result<Matrix4<T>> View(const Vector3<T>& eye, const Vector3<T>& target, const Vector3<T>& up,
-                        Handedness handedness)
+Result<Matrix4<T>> View(
+    const Vector3<T>& eye, const Vector3<T>& target, const Vector3<T>& up, Handedness handedness)
 {
     if (!eye.allFinite() || !target.allFinite())
     {
@@ -336,8 +336,8 @@ Result<Matrix4<T>> FiniteProjection(Matrix4<T> result, Handedness handedness)
 }
 
 template <typename T>
-Result<Matrix4<T>> Perspective(T fovY, T aspect, T zNear, T zFar, ClipDepth depth,
-                               Handedness handedness)
+Result<Matrix4<T>> Perspective(
+    T fovY, T aspect, T zNear, T zFar, ClipDepth depth, Handedness handedness)
 {
     if (!ValidPlanes(zNear, zFar, depth, true) || !std::isfinite(fovY) || !std::isfinite(aspect) ||
         fovY <= T{0} || fovY >= Pi<T> || aspect <= T{0})
@@ -353,8 +353,9 @@ Result<Matrix4<T>> Perspective(T fovY, T aspect, T zNear, T zFar, ClipDepth dept
 }
 
 template <typename T>
-Result<Matrix4<T>> BoxProjection(T left, T right, T bottom, T top, T zNear, T zFar, ClipDepth depth,
-                                 bool perspective, Handedness handedness)
+Result<Matrix4<T>> BoxProjection(
+    T left, T right, T bottom, T top, T zNear, T zFar, ClipDepth depth, bool perspective,
+    Handedness handedness)
 {
     if (!ValidPlanes(zNear, zFar, depth, perspective) || !std::isfinite(left) ||
         !std::isfinite(right) || !std::isfinite(bottom) || !std::isfinite(top) || left >= right ||
@@ -423,8 +424,9 @@ bool ValidViewport(const Viewport<T>& viewport, ClipDepth depth)
 }
 
 template <typename T>
-Result<Vector3<T>> WindowPoint(const Matrix4<T>& transform, const Vector3<T>& point,
-                               const Viewport<T>& viewport, ClipDepth depth, bool unproject)
+Result<Vector3<T>> WindowPoint(
+    const Matrix4<T>& transform, const Vector3<T>& point, const Viewport<T>& viewport,
+    ClipDepth depth, bool unproject)
 {
     if (!ValidViewport(viewport, depth) || !point.allFinite())
     {
@@ -521,8 +523,8 @@ Quaternionf Inverse(const Quaternionf& quaternion)
 {
     if (!IsUnit(quaternion))
     {
-        throw std::system_error(std::make_error_code(std::errc::invalid_argument),
-                                "Inverse quaternion");
+        throw std::system_error(
+            std::make_error_code(std::errc::invalid_argument), "Inverse quaternion");
     }
     return quaternion.conjugate();
 }
@@ -531,8 +533,8 @@ Quaterniond Inverse(const Quaterniond& quaternion)
 {
     if (!IsUnit(quaternion))
     {
-        throw std::system_error(std::make_error_code(std::errc::invalid_argument),
-                                "Inverse quaternion");
+        throw std::system_error(
+            std::make_error_code(std::errc::invalid_argument), "Inverse quaternion");
     }
     return quaternion.conjugate();
 }
@@ -669,8 +671,8 @@ Vector3f TransformNormal(const Matrix4f& transform, const Vector3f& normal)
 {
     if (!normal.allFinite())
     {
-        throw std::system_error(std::make_error_code(std::errc::invalid_argument),
-                                "TransformNormal");
+        throw std::system_error(
+            std::make_error_code(std::errc::invalid_argument), "TransformNormal");
     }
     return Require(Finite(Vector3f(NormalMatrix(transform) * normal)), "TransformNormal");
 }
@@ -679,8 +681,8 @@ Vector3d TransformNormal(const Matrix4d& transform, const Vector3d& normal)
 {
     if (!normal.allFinite())
     {
-        throw std::system_error(std::make_error_code(std::errc::invalid_argument),
-                                "TransformNormal");
+        throw std::system_error(
+            std::make_error_code(std::errc::invalid_argument), "TransformNormal");
     }
     return Require(Finite(Vector3d(NormalMatrix(transform) * normal)), "TransformNormal");
 }
@@ -717,86 +719,90 @@ Matrix4d LookAtLH(const Vector3d& eye, const Vector3d& target, const Vector3d& u
 
 Matrix4f PerspectiveRH(float fovY, float aspect, float zNear, float zFar, ClipDepth depth)
 {
-    return Require(Perspective(fovY, aspect, zNear, zFar, depth, Handedness::Right),
-                   "PerspectiveRH");
+    return Require(
+        Perspective(fovY, aspect, zNear, zFar, depth, Handedness::Right), "PerspectiveRH");
 }
 
 Matrix4d PerspectiveRH(double fovY, double aspect, double zNear, double zFar, ClipDepth depth)
 {
-    return Require(Perspective(fovY, aspect, zNear, zFar, depth, Handedness::Right),
-                   "PerspectiveRH");
+    return Require(
+        Perspective(fovY, aspect, zNear, zFar, depth, Handedness::Right), "PerspectiveRH");
 }
 
 Matrix4f PerspectiveLH(float fovY, float aspect, float zNear, float zFar, ClipDepth depth)
 {
-    return Require(Perspective(fovY, aspect, zNear, zFar, depth, Handedness::Left),
-                   "PerspectiveLH");
+    return Require(
+        Perspective(fovY, aspect, zNear, zFar, depth, Handedness::Left), "PerspectiveLH");
 }
 
 Matrix4d PerspectiveLH(double fovY, double aspect, double zNear, double zFar, ClipDepth depth)
 {
-    return Require(Perspective(fovY, aspect, zNear, zFar, depth, Handedness::Left),
-                   "PerspectiveLH");
+    return Require(
+        Perspective(fovY, aspect, zNear, zFar, depth, Handedness::Left), "PerspectiveLH");
 }
 
-Matrix4f FrustumRH(float left, float right, float bottom, float top, float zNear, float zFar,
-                   ClipDepth depth)
+Matrix4f FrustumRH(
+    float left, float right, float bottom, float top, float zNear, float zFar, ClipDepth depth)
 {
     return Require(
         BoxProjection(left, right, bottom, top, zNear, zFar, depth, true, Handedness::Right),
         "FrustumRH");
 }
 
-Matrix4d FrustumRH(double left, double right, double bottom, double top, double zNear, double zFar,
-                   ClipDepth depth)
+Matrix4d FrustumRH(
+    double left, double right, double bottom, double top, double zNear, double zFar,
+    ClipDepth depth)
 {
     return Require(
         BoxProjection(left, right, bottom, top, zNear, zFar, depth, true, Handedness::Right),
         "FrustumRH");
 }
 
-Matrix4f FrustumLH(float left, float right, float bottom, float top, float zNear, float zFar,
-                   ClipDepth depth)
+Matrix4f FrustumLH(
+    float left, float right, float bottom, float top, float zNear, float zFar, ClipDepth depth)
 {
     return Require(
         BoxProjection(left, right, bottom, top, zNear, zFar, depth, true, Handedness::Left),
         "FrustumLH");
 }
 
-Matrix4d FrustumLH(double left, double right, double bottom, double top, double zNear, double zFar,
-                   ClipDepth depth)
+Matrix4d FrustumLH(
+    double left, double right, double bottom, double top, double zNear, double zFar,
+    ClipDepth depth)
 {
     return Require(
         BoxProjection(left, right, bottom, top, zNear, zFar, depth, true, Handedness::Left),
         "FrustumLH");
 }
 
-Matrix4f OrthographicRH(float left, float right, float bottom, float top, float zNear, float zFar,
-                        ClipDepth depth)
+Matrix4f OrthographicRH(
+    float left, float right, float bottom, float top, float zNear, float zFar, ClipDepth depth)
 {
     return Require(
         BoxProjection(left, right, bottom, top, zNear, zFar, depth, false, Handedness::Right),
         "OrthographicRH");
 }
 
-Matrix4d OrthographicRH(double left, double right, double bottom, double top, double zNear,
-                        double zFar, ClipDepth depth)
+Matrix4d OrthographicRH(
+    double left, double right, double bottom, double top, double zNear, double zFar,
+    ClipDepth depth)
 {
     return Require(
         BoxProjection(left, right, bottom, top, zNear, zFar, depth, false, Handedness::Right),
         "OrthographicRH");
 }
 
-Matrix4f OrthographicLH(float left, float right, float bottom, float top, float zNear, float zFar,
-                        ClipDepth depth)
+Matrix4f OrthographicLH(
+    float left, float right, float bottom, float top, float zNear, float zFar, ClipDepth depth)
 {
     return Require(
         BoxProjection(left, right, bottom, top, zNear, zFar, depth, false, Handedness::Left),
         "OrthographicLH");
 }
 
-Matrix4d OrthographicLH(double left, double right, double bottom, double top, double zNear,
-                        double zFar, ClipDepth depth)
+Matrix4d OrthographicLH(
+    double left, double right, double bottom, double top, double zNear, double zFar,
+    ClipDepth depth)
 {
     return Require(
         BoxProjection(left, right, bottom, top, zNear, zFar, depth, false, Handedness::Left),
@@ -843,26 +849,26 @@ Result<Vector3d> TryUnprojectFromNdc(const Matrix4d& clipToWorld, const Vector3d
     return HomogeneousPoint(clipToWorld, ndc);
 }
 
-Vector3f ProjectToViewport(const Matrix4f& worldToClip, const Vector3f& point,
-                           const Viewportf& viewport, ClipDepth depth)
+Vector3f ProjectToViewport(
+    const Matrix4f& worldToClip, const Vector3f& point, const Viewportf& viewport, ClipDepth depth)
 {
     return Require(WindowPoint(worldToClip, point, viewport, depth, false), "ProjectToViewport");
 }
 
-Vector3d ProjectToViewport(const Matrix4d& worldToClip, const Vector3d& point,
-                           const Viewportd& viewport, ClipDepth depth)
+Vector3d ProjectToViewport(
+    const Matrix4d& worldToClip, const Vector3d& point, const Viewportd& viewport, ClipDepth depth)
 {
     return Require(WindowPoint(worldToClip, point, viewport, depth, false), "ProjectToViewport");
 }
 
-Vector3f UnprojectFromViewport(const Matrix4f& clipToWorld, const Vector3f& point,
-                               const Viewportf& viewport, ClipDepth depth)
+Vector3f UnprojectFromViewport(
+    const Matrix4f& clipToWorld, const Vector3f& point, const Viewportf& viewport, ClipDepth depth)
 {
     return Require(WindowPoint(clipToWorld, point, viewport, depth, true), "UnprojectFromViewport");
 }
 
-Vector3d UnprojectFromViewport(const Matrix4d& clipToWorld, const Vector3d& point,
-                               const Viewportd& viewport, ClipDepth depth)
+Vector3d UnprojectFromViewport(
+    const Matrix4d& clipToWorld, const Vector3d& point, const Viewportd& viewport, ClipDepth depth)
 {
     return Require(WindowPoint(clipToWorld, point, viewport, depth, true), "UnprojectFromViewport");
 }

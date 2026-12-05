@@ -38,9 +38,9 @@ struct TestDirectory
     }
 };
 
-void ExpectGlob(const rad::FilePath& root, std::string_view pattern,
-                std::initializer_list<std::string_view> expected,
-                const rad::PathGlobOptions& options = {})
+void ExpectGlob(
+    const rad::FilePath& root, std::string_view pattern,
+    std::initializer_list<std::string_view> expected, const rad::PathGlobOptions& options = {})
 {
     SCOPED_TRACE(pattern);
     const auto result = rad::PathGlob(root, pattern, options);
@@ -80,8 +80,8 @@ TEST(PathGlob, MatchesShellPatterns)
     {
         ExpectGlob(directory.path, "./data//a[0-9].txt", {"data/a1.txt", "data/a2.txt"});
         ExpectGlob(directory.path, "DATA/*.txt", {});
-        ExpectGlob(directory.path, "data/[ab][!X].txt",
-                   {"data/a1.txt", "data/a2.txt", "data/b2.txt"});
+        ExpectGlob(
+            directory.path, "data/[ab][!X].txt", {"data/a1.txt", "data/a2.txt", "data/b2.txt"});
         ExpectGlob(directory.path, "data/a**.txt", {"data/a1.txt", "data/a2.txt", "data/aX.txt"});
         ExpectGlob(directory.path, "data/plain*.txt", {"data/plain-old.txt", "data/plain.txt"});
     }
@@ -99,8 +99,9 @@ TEST(PathGlob, TraversesGlobstarsAndDotDirectories)
 {
     const TestDirectory directory;
     ASSERT_TRUE(directory.created);
-    for (const auto* path : {"hit.txt", "src/hit.txt", "src/src/deep/hit.txt", ".cache/hit.txt",
-                             "src/.hidden/hit.txt", "src/.hit.txt"})
+    for (const auto* path :
+         {"hit.txt", "src/hit.txt", "src/src/deep/hit.txt", ".cache/hit.txt", "src/.hidden/hit.txt",
+          "src/.hit.txt"})
     {
         ASSERT_NO_FATAL_FAILURE(directory.AddFile(path));
     }
@@ -108,8 +109,8 @@ TEST(PathGlob, TraversesGlobstarsAndDotDirectories)
 
     // Globstars match zero levels, merge overlapping matches, and do not return the root.
     {
-        ExpectGlob(directory.path, "**/*hit.txt",
-                   {"hit.txt", "src/hit.txt", "src/src/deep/hit.txt"});
+        ExpectGlob(
+            directory.path, "**/*hit.txt", {"hit.txt", "src/hit.txt", "src/src/deep/hit.txt"});
         ExpectGlob(directory.path, "**/src/**/hit.txt", {"src/hit.txt", "src/src/deep/hit.txt"});
         ExpectGlob(directory.path, "**/", {"empty", "src", "src/src", "src/src/deep"});
         ExpectGlob(directory.path, "empty/**", {"empty"});
@@ -121,10 +122,11 @@ TEST(PathGlob, TraversesGlobstarsAndDotDirectories)
         ExpectGlob(directory.path, "**/.*/hit.txt", {".cache/hit.txt", "src/.hidden/hit.txt"});
         ExpectGlob(directory.path, "src/[.]hit.txt", {});
         ExpectGlob(directory.path, "src/.*.txt", {"src/.hit.txt"});
-        ExpectGlob(directory.path, "**/*hit.txt",
-                   {".cache/hit.txt", "hit.txt", "src/.hidden/hit.txt", "src/.hit.txt",
-                    "src/hit.txt", "src/src/deep/hit.txt"},
-                   {.includeDotFiles = true});
+        ExpectGlob(
+            directory.path, "**/*hit.txt",
+            {".cache/hit.txt", "hit.txt", "src/.hidden/hit.txt", "src/.hit.txt", "src/hit.txt",
+             "src/src/deep/hit.txt"},
+            {.includeDotFiles = true});
     }
 }
 
@@ -134,8 +136,8 @@ TEST(PathGlob, DoesNotTraverseDirectoryLinks)
     ASSERT_TRUE(directory.created);
     ASSERT_NO_FATAL_FAILURE(directory.AddFile("target/file.txt"));
     std::error_code error;
-    std::filesystem::create_directory_symlink(std::filesystem::absolute(directory.path / "target"),
-                                              directory.path / "alias", error);
+    std::filesystem::create_directory_symlink(
+        std::filesystem::absolute(directory.path / "target"), directory.path / "alias", error);
     if (error == std::errc::permission_denied || error == std::errc::operation_not_permitted ||
         error == std::errc::operation_not_supported
 #if defined(RAD_OS_WINDOWS)
@@ -159,16 +161,17 @@ TEST(PathGlob, ReportsInvalidPatternsAndRoots)
 
     // Syntax errors and invalid encodings are distinct.
     {
-        for (const auto pattern : std::initializer_list<std::string_view>{"",
-                                                                          {"*\0*", 3},
-                                                                          "/x",
-                                                                          "./D:/x",
-                                                                          "a/../x",
-                                                                          "a/./x",
-                                                                          "abc\\",
-                                                                          "[a",
-                                                                          "[z-a]",
-                                                                          "[[:alpha:]]"})
+        for (const auto pattern : std::initializer_list<std::string_view>{
+                 "",
+                 {"*\0*", 3},
+                 "/x",
+                 "./D:/x",
+                 "a/../x",
+                 "a/./x",
+                 "abc\\",
+                 "[a",
+                 "[z-a]",
+                 "[[:alpha:]]"})
         {
             ExpectGlobError(directory.path, pattern, std::errc::invalid_argument);
         }

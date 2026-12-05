@@ -30,7 +30,8 @@ namespace
 
 [[nodiscard]] std::string RegexCharacterRange(char32_t first, char32_t last)
 {
-    const auto character = [](char32_t value) {
+    const auto character = [](char32_t value)
+    {
         if (value <= 0x7f)
         {
             constexpr char digits[] = "0123456789abcdef";
@@ -53,12 +54,11 @@ namespace
 [[nodiscard]] const std::string& EcmaWhitespaceRanges(bool complement)
 {
     constexpr std::pair<char32_t, char32_t> whitespace[] = {
-        {0x0009, 0x000d}, {0x0020, 0x0020}, {0x00a0, 0x00a0},
-        {0x1680, 0x1680}, {0x2000, 0x200a}, {0x2028, 0x2029},
-        {0x202f, 0x202f}, {0x205f, 0x205f}, {0x3000, 0x3000},
-        {0xfeff, 0xfeff},
+        {0x0009, 0x000d}, {0x0020, 0x0020}, {0x00a0, 0x00a0}, {0x1680, 0x1680}, {0x2000, 0x200a},
+        {0x2028, 0x2029}, {0x202f, 0x202f}, {0x205f, 0x205f}, {0x3000, 0x3000}, {0xfeff, 0xfeff},
     };
-    static const auto ranges = [&] {
+    static const auto ranges = [&]
+    {
         std::array<std::string, 2> result;
         char32_t next = 0;
         for (const auto& [first, last] : whitespace)
@@ -196,9 +196,8 @@ namespace
         if (escape == 's' || escape == 'S')
         {
             if (inClass &&
-                (rangeHyphen ||
-                 (index + 2 < pattern.size() && pattern[index + 1] == '-' &&
-                  pattern[index + 2] != ']')))
+                (rangeHyphen || (index + 2 < pattern.size() && pattern[index + 1] == '-' &&
+                                 pattern[index + 2] != ']')))
             {
                 return std::nullopt;
             }
@@ -221,8 +220,9 @@ namespace
         {
             quoted = true;
         }
-        else if ((escape == 'p' || escape == 'P') &&
-                 index + 1 < pattern.size() && pattern[index + 1] == '{')
+        else if (
+            (escape == 'p' || escape == 'P') && index + 1 < pattern.size() &&
+            pattern[index + 1] == '{')
         {
             const auto end = pattern.find('}', index + 2);
             if (end == std::string_view::npos)
@@ -253,7 +253,8 @@ void JsonSchemaRegex::MatchContext::DataDeleter::operator()(
     pcre2_match_data_free(data);
 }
 
-JsonSchemaRegex::MatchContext::MatchContext(const JsonSchemaRegexLimits& limits) : m_limits(limits)
+JsonSchemaRegex::MatchContext::MatchContext(const JsonSchemaRegexLimits& limits) :
+    m_limits(limits)
 {
 }
 
@@ -273,8 +274,7 @@ JsonSchemaRegex::JsonSchemaRegex(JsonSchemaRegex&&) noexcept = default;
 JsonSchemaRegex& JsonSchemaRegex::operator=(JsonSchemaRegex&&) noexcept = default;
 JsonSchemaRegex::~JsonSchemaRegex() = default;
 
-Result<JsonSchemaRegex, JsonSchemaRegexError>
-JsonSchemaRegex::Compile(std::string_view pattern)
+Result<JsonSchemaRegex, JsonSchemaRegexError> JsonSchemaRegex::Compile(std::string_view pattern)
 {
     int errorCode = 0;
     PCRE2_SIZE errorOffset = 0;
@@ -284,24 +284,26 @@ JsonSchemaRegex::Compile(std::string_view pattern)
     const auto normalized = NormalizeRegexPattern(pattern);
     if (!normalized)
     {
-        return Failure(JsonSchemaRegexError{
-            "whitespace escape cannot be a character range endpoint"});
+        return Failure(
+            JsonSchemaRegexError{"whitespace escape cannot be a character range endpoint"});
     }
-    Expression expression(
-        pcre2_compile(reinterpret_cast<PCRE2_SPTR>(normalized->data()),
-                      normalized->size(), options, &errorCode, &errorOffset, nullptr));
+    Expression expression(pcre2_compile(
+        reinterpret_cast<PCRE2_SPTR>(normalized->data()), normalized->size(), options, &errorCode,
+        &errorOffset, nullptr));
     if (!expression)
     {
-        return Failure(JsonSchemaRegexError{
-            "pattern is not a valid regular expression at normalized byte " +
+        return Failure(
+            JsonSchemaRegexError{
+                "pattern is not a valid regular expression at normalized byte " +
                 std::to_string(errorOffset) + ": " + RegexErrorMessage(errorCode)});
     }
     std::uint32_t captures = 0;
     const int info = pcre2_pattern_info(expression.get(), PCRE2_INFO_CAPTURECOUNT, &captures);
     if (info != 0)
     {
-        return Failure(JsonSchemaRegexError{
-            "unable to inspect regular expression: " + RegexErrorMessage(info)});
+        return Failure(
+            JsonSchemaRegexError{
+                "unable to inspect regular expression: " + RegexErrorMessage(info)});
     }
     return Success(JsonSchemaRegex(std::move(expression), captures + 1));
 }
@@ -314,8 +316,8 @@ Result<bool, JsonSchemaRegexError> JsonSchemaRegex::Matches(
         MatchContext::ContextHandle state(pcre2_match_context_create(nullptr));
         if (!state)
         {
-            return Failure(JsonSchemaRegexError{
-                "unable to allocate regular expression matching state"});
+            return Failure(
+                JsonSchemaRegexError{"unable to allocate regular expression matching state"});
         }
         const auto& limits = context.m_limits;
         // PCRE2 limit setters always return zero.
@@ -329,30 +331,28 @@ Result<bool, JsonSchemaRegexError> JsonSchemaRegex::Matches(
         MatchContext::DataHandle data(pcre2_match_data_create(m_matchPairs, nullptr));
         if (!data)
         {
-            return Failure(JsonSchemaRegexError{
-                "unable to allocate regular expression matching state"});
+            return Failure(
+                JsonSchemaRegexError{"unable to allocate regular expression matching state"});
         }
         context.m_data = std::move(data);
         context.m_capacity = m_matchPairs;
     }
     const int result = pcre2_match(
-        m_expression.get(),
-        reinterpret_cast<PCRE2_SPTR>(value.empty() ? "" : value.data()), value.size(),
-        0, 0, context.m_data.get(), context.m_context.get());
+        m_expression.get(), reinterpret_cast<PCRE2_SPTR>(value.empty() ? "" : value.data()),
+        value.size(), 0, 0, context.m_data.get(), context.m_context.get());
     if (result >= 0)
     {
         return Success(true);
     }
     if (result != PCRE2_ERROR_NOMATCH)
     {
-        const auto status = result == PCRE2_ERROR_MATCHLIMIT ||
-                                    result == PCRE2_ERROR_DEPTHLIMIT ||
+        const auto status = result == PCRE2_ERROR_MATCHLIMIT || result == PCRE2_ERROR_DEPTHLIMIT ||
                                     result == PCRE2_ERROR_HEAPLIMIT
                                 ? JsonSchemaValidationStatus::RegexResourceLimitExceeded
                                 : JsonSchemaValidationStatus::RegexEvaluationFailed;
-        return Failure(JsonSchemaRegexError{
-            "regular expression matching failed: " + RegexErrorMessage(result),
-            status});
+        return Failure(
+            JsonSchemaRegexError{
+                "regular expression matching failed: " + RegexErrorMessage(result), status});
     }
     return Success(false);
 }

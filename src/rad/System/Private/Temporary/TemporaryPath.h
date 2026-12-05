@@ -44,8 +44,8 @@ namespace rad::detail
     }
 }
 
-[[nodiscard]] constexpr std::string MakeTemporaryFilename(std::string hex,
-                                                          FilePath::value_type excludedDigit)
+[[nodiscard]] constexpr std::string MakeTemporaryFilename(
+    std::string hex, FilePath::value_type excludedDigit)
 {
     const char first = hex.front();
     if (excludedDigit == first ||
@@ -56,14 +56,16 @@ namespace rad::detail
     return "." + std::move(hex) + ".tmp";
 }
 
-static_assert(MakeTemporaryFilename("abcdef0123456789abcdef0123456789", 'A') ==
-              ".0bcdef0123456789abcdef0123456789.tmp");
-static_assert(MakeTemporaryFilename("0123456789abcdef0123456789abcdef", '0') ==
-              ".1123456789abcdef0123456789abcdef.tmp");
+static_assert(
+    MakeTemporaryFilename("abcdef0123456789abcdef0123456789", 'A') ==
+    ".0bcdef0123456789abcdef0123456789.tmp");
+static_assert(
+    MakeTemporaryFilename("0123456789abcdef0123456789abcdef", '0') ==
+    ".1123456789abcdef0123456789abcdef.tmp");
 
 template <typename Create>
-[[nodiscard]] auto CreateUniqueTemporary(const FilePath& parent, Create create,
-                                         FilePath::value_type excludedDigit = {}) noexcept
+[[nodiscard]] auto CreateUniqueTemporary(
+    const FilePath& parent, Create create, FilePath::value_type excludedDigit = {}) noexcept
     -> decltype(create(FilePath{}))
 {
     try

@@ -21,15 +21,14 @@ public:
     ImageUnorm8(int width, int height, int channels, std::vector<std::uint8_t> pixels);
 
     // desiredChannels must be 0 (preserve the source channel count) or 1 through 4.
-    [[nodiscard]] static std::optional<ImageUnorm8> LoadFromFile(const std::string& fileName,
-                                                                 int desiredChannels = 0);
-    [[nodiscard]] static std::optional<ImageUnorm8> LoadFromMemory(const void* data,
-                                                                   std::size_t size,
-                                                                   int desiredChannels = 0);
+    [[nodiscard]] static std::optional<ImageUnorm8> LoadFromFile(
+        const std::string& fileName, int desiredChannels = 0);
+    [[nodiscard]] static std::optional<ImageUnorm8> LoadFromMemory(
+        const void* data, std::size_t size, int desiredChannels = 0);
 
     [[nodiscard]] bool SavePNG(const std::string& fileName) const noexcept;
-    [[nodiscard]] bool SavePNG(const std::string& fileName, int x, int y, int width,
-                               int height) const noexcept;
+    [[nodiscard]] bool SavePNG(
+        const std::string& fileName, int x, int y, int width, int height) const noexcept;
     // JPEG requires 1 or 3 channels. BMP accepts 1, 3, or 4 channels.
     [[nodiscard]] bool SaveJPEG(const std::string& fileName, int quality = 90) const noexcept;
     [[nodiscard]] bool SaveBMP(const std::string& fileName) const noexcept;
@@ -68,15 +67,14 @@ public:
     ImageFloat32(int width, int height, int channels, std::vector<float> pixels);
 
     // desiredChannels must be 0 (preserve the source channel count) or 1 through 4.
-    [[nodiscard]] static std::optional<ImageFloat32> LoadFromFile(const std::string& fileName,
-                                                                  int desiredChannels = 0);
-    [[nodiscard]] static std::optional<ImageFloat32> LoadFromMemory(const void* data,
-                                                                    std::size_t size,
-                                                                    int desiredChannels = 0);
+    [[nodiscard]] static std::optional<ImageFloat32> LoadFromFile(
+        const std::string& fileName, int desiredChannels = 0);
+    [[nodiscard]] static std::optional<ImageFloat32> LoadFromMemory(
+        const void* data, std::size_t size, int desiredChannels = 0);
 
     [[nodiscard]] bool SavePNG(const std::string& fileName) const noexcept;
-    [[nodiscard]] bool SavePNG(const std::string& fileName, int x, int y, int width,
-                               int height) const noexcept;
+    [[nodiscard]] bool SavePNG(
+        const std::string& fileName, int x, int y, int width, int height) const noexcept;
     [[nodiscard]] bool SaveJPEG(const std::string& fileName, int quality = 90) const noexcept;
     [[nodiscard]] bool SaveBMP(const std::string& fileName) const noexcept;
     [[nodiscard]] bool SaveTGA(const std::string& fileName) const noexcept;

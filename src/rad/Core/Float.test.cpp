@@ -28,10 +28,12 @@ TEST(Float, ApproximateComparisons)
     EXPECT_TRUE(rad::AlmostEqual(1'000'000.0, 1'000'000.25, 1.0e-6));
     EXPECT_FALSE(rad::AlmostEqual(1.0, 1.1, 1.0e-6));
 
-    EXPECT_TRUE(rad::AlmostEqual(std::numeric_limits<double>::infinity(),
-                                 std::numeric_limits<double>::infinity()));
-    EXPECT_FALSE(rad::AlmostEqual(std::numeric_limits<double>::infinity(),
-                                  std::numeric_limits<double>::max()));
+    EXPECT_TRUE(
+        rad::AlmostEqual(
+            std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()));
+    EXPECT_FALSE(
+        rad::AlmostEqual(
+            std::numeric_limits<double>::infinity(), std::numeric_limits<double>::max()));
     EXPECT_FALSE(rad::AlmostEqual(std::numeric_limits<double>::quiet_NaN(), 0.0));
 }
 

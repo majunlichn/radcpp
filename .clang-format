@@ -1,5 +1,6 @@
 # https://clang.llvm.org/docs/ClangFormat.html
 # https://clang.llvm.org/docs/ClangFormatStyleOptions.html
+# Requires clang-format 22 or newer; older versions lay out some constructs differently.
 ---
 Language: Cpp
 BasedOnStyle: LLVM
@@ -9,14 +10,19 @@ ColumnLimit: 100
 IndentWidth: 4
 ContinuationIndentWidth: 4
 UseTab: Never
-TabWidth: 4
 
 NamespaceIndentation: None
 AccessModifierOffset: -4
-BracedInitializerIndentWidth: 4
 
 PointerAlignment: Left
-ReferenceAlignment: Left
+QualifierAlignment: Left
+
+SpaceBeforeParens: Custom
+SpaceBeforeParensOptions:
+  AfterControlStatements: true
+  AfterRequiresInClause: true
+
+AlignAfterOpenBracket: AlwaysBreak
 
 BreakBeforeBraces: Allman
 BreakConstructorInitializers: AfterColon
@@ -24,13 +30,22 @@ PackConstructorInitializers: Never
 BreakTemplateDeclarations: Yes
 
 AllowShortFunctionsOnASingleLine: InlineOnly
+InsertBraces: true
+ShortNamespaceLines: 0
 
 PenaltyReturnTypeOnItsOwnLine: 1000
 
-IncludeBlocks: Preserve
+BreakStringLiterals: false
+
 SortIncludes: false
 
 SortUsingDeclarations: Never
 
 ReflowComments: false
+
+InsertNewlineAtEOF: true
+KeepEmptyLines:
+  AtEndOfFile: false
+  AtStartOfBlock: false
+  AtStartOfFile: false
 ...

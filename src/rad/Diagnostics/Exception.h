@@ -19,8 +19,8 @@ class Exception;
 // Throws an Exception-derived object while recording the call site. Prefer this for derived
 // exception types whose constructors do not accept and forward a std::source_location.
 template <std::derived_from<Exception> ExceptionType>
-[[noreturn]] void ThrowException(ExceptionType exception,
-                                 std::source_location location = std::source_location::current());
+[[noreturn]] void ThrowException(
+    ExceptionType exception, std::source_location location = std::source_location::current());
 
 // Base class for failures specific to rad. Standard exception types should still be used when
 // their semantics are a better match (for example, std::invalid_argument or std::system_error).
@@ -31,9 +31,9 @@ template <std::derived_from<Exception> ExceptionType>
 class Exception : public virtual std::exception, public virtual boost::exception
 {
 public:
-    explicit Exception(std::string message,
-                       std::source_location location = std::source_location::current(),
-                       std::size_t stackTraceDepth = 32);
+    explicit Exception(
+        std::string message, std::source_location location = std::source_location::current(),
+        std::size_t stackTraceDepth = 32);
 
     ~Exception() override = default;
 
@@ -56,7 +56,7 @@ private:
     std::source_location m_location;
     std::size_t m_stackTraceDepth;
     std::string m_stackTrace;
-};
+}; // class Exception
 
 template <std::derived_from<Exception> ExceptionType>
 [[noreturn]] void ThrowException(ExceptionType exception, std::source_location location)

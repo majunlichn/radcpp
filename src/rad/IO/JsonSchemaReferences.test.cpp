@@ -34,13 +34,14 @@ TEST(JsonSchemaReferences, EvaluationCycles)
         {R"json({"if": {"$ref": "#"}, "then": true, "else": true})json", "1", "", "", "/if"},
         {R"json({"if": true, "then": {"$ref": "#"}})json", "1", "", ""},
         {R"json({"if": false, "else": {"$ref": "#"}})json", "1", "", ""},
-        {R"json({"propertyNames": {"$ref": "#/propertyNames"}})json",
-         R"json({"name": 1})json", "/name", "/propertyNames"},
+        {R"json({"propertyNames": {"$ref": "#/propertyNames"}})json", R"json({"name": 1})json",
+         "/name", "/propertyNames"},
         {R"json({"items": {"$ref": "#/items"}})json", "[1]", "/0", "/items"},
         {R"json({"contains": {"$ref": "#/contains"}})json", "[1]", "/0", "/contains"},
     };
-    for (const auto dialect : {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
-                               rad::JsonSchemaDialect::Draft2020_12})
+    for (const auto dialect :
+         {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
+          rad::JsonSchemaDialect::Draft2020_12})
     {
         SCOPED_TRACE(static_cast<int>(dialect));
         const std::string rootUri = "https://example.com/root.json";
@@ -66,12 +67,14 @@ TEST(JsonSchemaReferences, EvaluationCycles)
                 ASSERT_EQ(result.errors.size(), 1);
                 EXPECT_EQ(result.errors[0].instancePath, testCase.instancePath);
                 EXPECT_EQ(result.errors[0].schemaUri, rootUri);
-                EXPECT_EQ(result.errors[0].schemaPath,
-                          maxErrors > 1 && !testCase.speculativeSchemaPath.empty()
-                              ? testCase.speculativeSchemaPath
-                              : testCase.schemaPath);
-                EXPECT_EQ(result.errors[0].message,
-                          "schema evaluation cycle detected without instance progress");
+                EXPECT_EQ(
+                    result.errors[0].schemaPath,
+                    maxErrors > 1 && !testCase.speculativeSchemaPath.empty()
+                        ? testCase.speculativeSchemaPath
+                        : testCase.schemaPath);
+                EXPECT_EQ(
+                    result.errors[0].message,
+                    "schema evaluation cycle detected without instance progress");
             }
         }
 
@@ -107,8 +110,9 @@ TEST(JsonSchemaReferences, EvaluationCycleErrorLimits)
                  "allOf": [false, {"if": {"$ref": "#/definitions/cycle"}, "then": true}]})json",
          "/definitions/cycle"},
     };
-    for (const auto dialect : {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
-                               rad::JsonSchemaDialect::Draft2020_12})
+    for (const auto dialect :
+         {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
+          rad::JsonSchemaDialect::Draft2020_12})
     {
         SCOPED_TRACE(static_cast<int>(dialect));
         for (const auto& testCase : cases)
@@ -126,18 +130,19 @@ TEST(JsonSchemaReferences, EvaluationCycleErrorLimits)
                 options.maxErrors = maxErrors;
                 const auto result = compiled.value().Validate(1, options);
                 EXPECT_FALSE(result);
-                EXPECT_EQ(result.status,
-                          maxErrors <= 1
-                              ? rad::JsonSchemaValidationStatus::MaxErrorsReached
-                              : rad::JsonSchemaValidationStatus::EvaluationCycleDetected);
+                EXPECT_EQ(
+                    result.status, maxErrors <= 1
+                                       ? rad::JsonSchemaValidationStatus::MaxErrorsReached
+                                       : rad::JsonSchemaValidationStatus::EvaluationCycleDetected);
                 ASSERT_EQ(result.errors.size(), maxErrors <= 1 ? 1 : 2);
                 EXPECT_EQ(result.errors[0].schemaPath, "/allOf/0");
                 if (maxErrors > 1)
                 {
                     EXPECT_EQ(result.errors.back().instancePath, "");
                     EXPECT_EQ(result.errors.back().schemaPath, testCase.schemaPath);
-                    EXPECT_EQ(result.errors.back().message,
-                              "schema evaluation cycle detected without instance progress");
+                    EXPECT_EQ(
+                        result.errors.back().message,
+                        "schema evaluation cycle detected without instance progress");
                 }
             }
         }
@@ -172,8 +177,9 @@ TEST(JsonSchemaReferences, EvaluationCycleProgressAndSiblings)
         {R"json({"allOf": [false, {"not": {"$ref": "#"}}]})json", "1", false},
         {R"json({"allOf": [false, {"if": {"$ref": "#"}, "then": true}]})json", "1", false},
     };
-    for (const auto dialect : {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
-                               rad::JsonSchemaDialect::Draft2020_12})
+    for (const auto dialect :
+         {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
+          rad::JsonSchemaDialect::Draft2020_12})
     {
         SCOPED_TRACE(static_cast<int>(dialect));
         for (const auto& testCase : cases)
@@ -210,12 +216,13 @@ TEST(JsonSchemaReferences, EvaluationCycleDynamicScopes)
     std::string rootUri = "https://example.com/root.json";
     rad::JsonSchemaCompileOptions options{.dialect = rad::JsonSchemaDialect::Draft2020_12};
     options.documents = {
-        MakeJsonDocument(rad::JsonObject{{"$dynamicAnchor", "condition"}},
-                         "https://example.com/fallback.json"),
-        MakeJsonDocument(rad::ParseJson(R"json({"$ref": "root.json",
+        MakeJsonDocument(
+            rad::JsonObject{{"$dynamicAnchor", "condition"}}, "https://example.com/fallback.json"),
+        MakeJsonDocument(
+            rad::ParseJson(R"json({"$ref": "root.json",
              "$defs": {"condition": {"$dynamicAnchor": "condition", "not": true}}})json")
-                             .value(),
-                         "https://example.com/bridge.json"),
+                .value(),
+            "https://example.com/bridge.json"),
     };
     const auto schema = rad::ParseJson(
         R"json({"if": {"$dynamicRef": "fallback.json#condition"},
@@ -231,12 +238,13 @@ TEST(JsonSchemaReferences, EvaluationCycleDynamicScopes)
 
     rootUri = "https://example.com/a.json";
     options.documents = {
-        MakeJsonDocument(rad::JsonObject{{"$dynamicAnchor", "b"}, {"$dynamicRef", "a.json#a"}},
-                         "https://example.com/b.json"),
+        MakeJsonDocument(
+            rad::JsonObject{{"$dynamicAnchor", "b"}, {"$dynamicRef", "a.json#a"}},
+            "https://example.com/b.json"),
     };
     const auto cyclic = rad::JsonSchema::Compile(
-        MakeJsonDocument(rad::JsonObject{{"$dynamicAnchor", "a"}, {"$dynamicRef", "b.json#b"}},
-                         rootUri),
+        MakeJsonDocument(
+            rad::JsonObject{{"$dynamicAnchor", "a"}, {"$dynamicRef", "b.json#b"}}, rootUri),
         options);
     ASSERT_TRUE(cyclic) << cyclic.error().message;
     rad::JsonSchemaValidationOptions limits;
@@ -255,19 +263,23 @@ TEST(JsonSchemaReferences, EvaluationCycleRecursiveScopes)
     std::string rootUri = "https://example.com/entry.json";
     rad::JsonSchemaCompileOptions options{.dialect = rad::JsonSchemaDialect::Draft2019_09};
     options.documents = {
-        MakeJsonDocument(rad::ParseJson(R"json({"$recursiveAnchor": true, "$defs": {"entry": {
+        MakeJsonDocument(
+            rad::ParseJson(R"json({"$recursiveAnchor": true, "$defs": {"entry": {
              "if": {"$ref": "probe.json"}, "then": {"$ref": "barrier.json"},
              "else": true}}})json")
-                             .value(),
-                         "https://example.com/root.json"),
-        MakeJsonDocument(rad::JsonObject{{"$recursiveAnchor", true}, {"$recursiveRef", "#"}},
-                         "https://example.com/probe.json"),
-        MakeJsonDocument(rad::JsonObject{{"$ref", "bridge.json#/$defs/entry"}},
-                         "https://example.com/barrier.json"),
-        MakeJsonDocument(rad::ParseJson(R"json({"$recursiveAnchor": true, "not": true,
+                .value(),
+            "https://example.com/root.json"),
+        MakeJsonDocument(
+            rad::JsonObject{{"$recursiveAnchor", true}, {"$recursiveRef", "#"}},
+            "https://example.com/probe.json"),
+        MakeJsonDocument(
+            rad::JsonObject{{"$ref", "bridge.json#/$defs/entry"}},
+            "https://example.com/barrier.json"),
+        MakeJsonDocument(
+            rad::ParseJson(R"json({"$recursiveAnchor": true, "not": true,
              "$defs": {"entry": {"$ref": "root.json#/$defs/entry"}}})json")
-                             .value(),
-                         "https://example.com/bridge.json"),
+                .value(),
+            "https://example.com/bridge.json"),
     };
     const auto compiled = rad::JsonSchema::Compile(
         MakeJsonDocument(rad::JsonObject{{"$ref", "root.json#/$defs/entry"}}, rootUri), options);
@@ -279,8 +291,9 @@ TEST(JsonSchemaReferences, EvaluationCycleRecursiveScopes)
 
     rootUri = "https://example.com/a.json";
     options.documents = {
-        MakeJsonDocument(rad::JsonObject{{"$recursiveAnchor", true}, {"$recursiveRef", "#"}},
-                         "https://example.com/b.json"),
+        MakeJsonDocument(
+            rad::JsonObject{{"$recursiveAnchor", true}, {"$recursiveRef", "#"}},
+            "https://example.com/b.json"),
     };
     const auto cyclic = rad::JsonSchema::Compile(
         MakeJsonDocument(rad::JsonObject{{"$recursiveAnchor", true}, {"$ref", "b.json"}}, rootUri),
@@ -307,21 +320,20 @@ TEST(JsonSchemaReferences, DiagnosticsAndLimits)
     const auto compiled = rad::JsonSchema::Compile(
         MakeJsonDocument(schema.value()), {.dialect = rad::JsonSchemaDialect::Draft2020_12});
     ASSERT_TRUE(compiled) << compiled.error().message;
-    const auto invalid = compiled.value().Validate(rad::JsonObject{
-        {"next", rad::JsonObject{{"next", 12}}}});
+    const auto invalid =
+        compiled.value().Validate(rad::JsonObject{{"next", rad::JsonObject{{"next", 12}}}});
     ASSERT_FALSE(invalid);
     EXPECT_EQ(invalid.errors[0].instancePath, "/next/next");
     EXPECT_EQ(invalid.errors[0].schemaPath, "/$defs/node/type");
 
     rad::JsonSchemaValidationOptions options;
     options.maxEvaluationDepth = 2;
-    const auto limited = compiled.value().Validate(rad::JsonObject{
-        {"next", rad::JsonObject{{"next", rad::JsonObject{}}}}}, options);
+    const auto limited = compiled.value().Validate(
+        rad::JsonObject{{"next", rad::JsonObject{{"next", rad::JsonObject{}}}}}, options);
     ASSERT_FALSE(limited);
     ASSERT_EQ(limited.errors.size(), 1);
     EXPECT_EQ(limited.status, rad::JsonSchemaValidationStatus::DepthLimitExceeded);
-    EXPECT_NE(limited.errors.back().message.find("maximum validation depth"),
-              std::string::npos);
+    EXPECT_NE(limited.errors.back().message.find("maximum validation depth"), std::string::npos);
 
     const auto selfReference = rad::ParseJson(R"json({"$ref": "#"})json");
     ASSERT_TRUE(selfReference);
@@ -334,8 +346,9 @@ TEST(JsonSchemaReferences, DiagnosticsAndLimits)
     ASSERT_EQ(selfResult.errors.size(), 1);
     EXPECT_EQ(selfResult.status, rad::JsonSchemaValidationStatus::EvaluationCycleDetected);
     EXPECT_EQ(selfResult.errors.back().schemaPath, "");
-    EXPECT_EQ(selfResult.errors.back().message,
-              "schema evaluation cycle detected without instance progress");
+    EXPECT_EQ(
+        selfResult.errors.back().message,
+        "schema evaluation cycle detected without instance progress");
 }
 
 TEST(JsonSchemaReferences, ResourceLimitsAndCopies)
@@ -354,16 +367,17 @@ TEST(JsonSchemaReferences, ResourceLimitsAndCopies)
     ASSERT_EQ(recursive.errors.size(), 1);
     EXPECT_EQ(recursive.status, rad::JsonSchemaValidationStatus::EvaluationCycleDetected);
     EXPECT_EQ(recursive.errors.back().schemaPath, "/$defs/inner");
-    EXPECT_EQ(recursive.errors.back().message,
-              "schema evaluation cycle detected without instance progress");
+    EXPECT_EQ(
+        recursive.errors.back().message,
+        "schema evaluation cycle detected without instance progress");
 
     const auto makeSchema = []
     {
         const auto schema = rad::ParseJson(
             R"json({"$defs": {"inner": {"$id": "sub.json", "type": "string"}},
                      "$ref": "sub.json"})json");
-        return rad::JsonSchema::Compile(MakeJsonDocument(schema.value()),
-                                        {.dialect = rad::JsonSchemaDialect::Draft2020_12});
+        return rad::JsonSchema::Compile(
+            MakeJsonDocument(schema.value()), {.dialect = rad::JsonSchemaDialect::Draft2020_12});
     };
     const auto compiled = makeSchema();
     ASSERT_TRUE(compiled) << compiled.error().message;
@@ -435,8 +449,9 @@ TEST(JsonSchemaReferences, ResourceIdentifierDiagnostics)
                  "definitions": {"value": true, "unused": {"$ref": "external.json"},
                                  "malformed": {"$ref": 42}}})json");
     ASSERT_TRUE(ignored);
-    EXPECT_TRUE(rad::JsonSchema::Compile(MakeJsonDocument(ignored.value()),
-                                         {.dialect = rad::JsonSchemaDialect::Draft7}));
+    EXPECT_TRUE(
+        rad::JsonSchema::Compile(
+            MakeJsonDocument(ignored.value()), {.dialect = rad::JsonSchemaDialect::Draft7}));
 }
 
 TEST(JsonSchemaReferences, DiscoveryOrder)
@@ -475,8 +490,8 @@ TEST(JsonSchemaReferences, DiscoveryOrder)
                 }
                 const auto compiled =
                     rad::JsonSchema::Compile(MakeJsonDocument(value), {.dialect = dialect});
-                ASSERT_TRUE(compiled) << compiled.error().schemaPath << ": "
-                                      << compiled.error().message;
+                ASSERT_TRUE(compiled)
+                    << compiled.error().schemaPath << ": " << compiled.error().message;
                 EXPECT_TRUE(compiled.value().Validate(1));
                 const auto invalid = compiled.value().Validate("invalid");
                 ASSERT_FALSE(invalid);
@@ -514,8 +529,8 @@ TEST(JsonSchemaReferences, RejectsInvalidReferences)
     {
         SCOPED_TRACE(testCase.reference);
         const auto schema = rad::ParseJson(
-            std::format(R"json({{"list": [{{"type": "string"}}], "$ref": {}}})json",
-                        testCase.reference));
+            std::format(
+                R"json({{"list": [{{"type": "string"}}], "$ref": {}}})json", testCase.reference));
         ASSERT_TRUE(schema);
         const auto compiled = rad::JsonSchema::Compile(
             MakeJsonDocument(schema.value()), {.dialect = rad::JsonSchemaDialect::Draft2020_12});
@@ -524,12 +539,12 @@ TEST(JsonSchemaReferences, RejectsInvalidReferences)
         EXPECT_EQ(compiled.error().schemaPath, "/$ref");
     }
 
-    const auto nonSchemaTarget = rad::ParseJson(
-        R"json({"list": [{"type": "string"}], "$ref": "#/list/0/type"})json");
+    const auto nonSchemaTarget =
+        rad::ParseJson(R"json({"list": [{"type": "string"}], "$ref": "#/list/0/type"})json");
     ASSERT_TRUE(nonSchemaTarget);
-    const auto invalidTarget =
-        rad::JsonSchema::Compile(MakeJsonDocument(nonSchemaTarget.value()),
-                                 {.dialect = rad::JsonSchemaDialect::Draft2020_12});
+    const auto invalidTarget = rad::JsonSchema::Compile(
+        MakeJsonDocument(nonSchemaTarget.value()),
+        {.dialect = rad::JsonSchemaDialect::Draft2020_12});
     ASSERT_FALSE(invalidTarget);
     EXPECT_EQ(invalidTarget.error().code, rad::JsonSchemaCompileErrorCode::InvalidSchema);
     EXPECT_EQ(invalidTarget.error().schemaPath, "/list/0/type");
@@ -537,8 +552,9 @@ TEST(JsonSchemaReferences, RejectsInvalidReferences)
 
 TEST(JsonSchemaReferences, RootDocument)
 {
-    for (const auto dialect : {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
-                               rad::JsonSchemaDialect::Draft2020_12})
+    for (const auto dialect :
+         {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
+          rad::JsonSchemaDialect::Draft2020_12})
     {
         SCOPED_TRACE(static_cast<int>(dialect));
         rad::JsonSchemaCompileOptions options{.dialect = dialect};
@@ -547,13 +563,14 @@ TEST(JsonSchemaReferences, RootDocument)
                 {"$id", "canonical/root.json"},
                 {"type", "object"},
                 {"properties",
-                 rad::JsonObject{{"number", rad::JsonObject{{"type", "integer"}}},
-                                 {"value", rad::JsonObject{{"$ref", "../child.json"}}}}},
+                 rad::JsonObject{
+                     {"number", rad::JsonObject{{"type", "integer"}}},
+                     {"value", rad::JsonObject{{"$ref", "../child.json"}}}}},
             },
             "https://example.com/schemas/root.json");
-        options.documents.push_back(
-            MakeJsonDocument(rad::JsonObject{{"$ref", "root.json#/properties/number"}},
-                             "https://example.com/schemas/child.json"));
+        options.documents.push_back(MakeJsonDocument(
+            rad::JsonObject{{"$ref", "root.json#/properties/number"}},
+            "https://example.com/schemas/child.json"));
         const auto compiled = rad::JsonSchema::Compile(document, options);
         ASSERT_TRUE(compiled) << compiled.error().message;
         EXPECT_TRUE(compiled.value().Validate(rad::JsonObject{{"value", 1}}));
@@ -627,8 +644,9 @@ TEST(JsonSchemaReferences, NullDocuments)
 
 TEST(JsonSchemaReferences, DocumentRegistry)
 {
-    for (const auto dialect : {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
-                               rad::JsonSchemaDialect::Draft2020_12})
+    for (const auto dialect :
+         {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
+          rad::JsonSchemaDialect::Draft2020_12})
     {
         SCOPED_TRACE(static_cast<int>(dialect));
         const auto makeSchema = [&]
@@ -676,10 +694,11 @@ TEST(JsonSchemaReferences, DocumentRegistry)
         const std::string rootUri = "https://example.com/root.json";
         rad::JsonSchemaCompileOptions options{.dialect = dialect};
         options.documents = {
-            MakeJsonDocument(rad::ParseJson(R"json({"properties":
+            MakeJsonDocument(
+                rad::ParseJson(R"json({"properties":
                  {"embedded": {"$id": "embedded.json", "type": "integer"}}})json")
-                                 .value(),
-                             "https://example.com/container.json"),
+                    .value(),
+                "https://example.com/container.json"),
         };
         const auto embedded = rad::JsonSchema::Compile(
             MakeJsonDocument(rad::JsonObject{{"$ref", "embedded.json"}}, rootUri), options);
@@ -691,11 +710,12 @@ TEST(JsonSchemaReferences, DocumentRegistry)
         EXPECT_EQ(failure.errors[0].schemaPath, "/properties/embedded/type");
 
         options.documents = {
-            MakeJsonDocument(rad::ParseJson(R"json({"$id": "canonical.json",
+            MakeJsonDocument(
+                rad::ParseJson(R"json({"$id": "canonical.json",
                                    "properties": {"value": {"$anchor": "value",
                                                            "type": "integer"}}})json")
-                                 .value(),
-                             "https://example.com/alias.json"),
+                    .value(),
+                "https://example.com/alias.json"),
         };
         if (dialect == rad::JsonSchemaDialect::Draft7)
         {
@@ -741,14 +761,16 @@ TEST(JsonSchemaReferences, DocumentRegistry)
         EXPECT_EQ(cycle.status, rad::JsonSchemaValidationStatus::EvaluationCycleDetected);
         EXPECT_EQ(cycle.errors.back().schemaPath, "");
         EXPECT_EQ(cycle.errors.back().schemaUri, "https://example.com/a.json");
-        EXPECT_EQ(cycle.errors.back().message,
-                  "schema evaluation cycle detected without instance progress");
+        EXPECT_EQ(
+            cycle.errors.back().message,
+            "schema evaluation cycle detected without instance progress");
 
         options.documents = {
-            MakeJsonDocument(rad::ParseJson(R"json({"type": "integer",
+            MakeJsonDocument(
+                rad::ParseJson(R"json({"type": "integer",
                  "properties": {"child": {"allOf": [true]}}})json")
-                                 .value(),
-                             "https://example.com/a.json"),
+                    .value(),
+                "https://example.com/a.json"),
         };
         const auto branches = rad::ParseJson(R"json({"anyOf": [{"$ref": "a.json"}, true]})json");
         ASSERT_TRUE(branches);
@@ -819,8 +841,8 @@ TEST(JsonSchemaReferences, DocumentRegistryDiagnostics)
     EXPECT_EQ(conflict.error().schemaPath, "/$id");
     EXPECT_EQ(conflict.error().schemaUri, rootUri);
 
-    auto detected = rad::JsonObject{{"$schema", "https://json-schema.org/draft/2020-12/schema"},
-                                    {"$ref", "child.json"}};
+    auto detected = rad::JsonObject{
+        {"$schema", "https://json-schema.org/draft/2020-12/schema"}, {"$ref", "child.json"}};
     options.dialect = rad::JsonSchemaDialect::Draft2020_12;
     EXPECT_TRUE(rad::JsonSchema::Compile(MakeJsonDocument(detected, rootUri), options));
     EXPECT_FALSE(rad::JsonSchema::Compile(MakeJsonDocument(detected)));
@@ -941,8 +963,9 @@ TEST(JsonSchemaReferences, RecursiveAnchorRootCompilation)
     // Only recursive rebinding reaches the root of tree.json; no reference targets it.
     const std::string treeUri = "https://example.com/tree.json";
     const auto compile =
-        [&treeUri](std::string_view rootKeywords,
-                   std::string_view entry = R"json({"$ref": "node.json#/$defs/entry"})json")
+        [&treeUri](
+            std::string_view rootKeywords,
+            std::string_view entry = R"json({"$ref": "node.json#/$defs/entry"})json")
     {
         const auto tree = std::string(R"json({"$recursiveAnchor": true, )json") +
                           std::string(rootKeywords) + R"json(, "$defs": {"entry": )json" +
@@ -950,14 +973,16 @@ TEST(JsonSchemaReferences, RecursiveAnchorRootCompilation)
         rad::JsonSchemaCompileOptions options{.dialect = rad::JsonSchemaDialect::Draft2019_09};
         options.documents = {
             MakeJsonDocument(rad::ParseJson(tree).value(), treeUri),
-            MakeJsonDocument(rad::ParseJson(R"json({"$recursiveAnchor": true,
+            MakeJsonDocument(
+                rad::ParseJson(R"json({"$recursiveAnchor": true,
                  "$defs": {"entry": {"$recursiveRef": "#"}}})json")
-                                 .value(),
-                             "https://example.com/node.json"),
+                    .value(),
+                "https://example.com/node.json"),
         };
         return rad::JsonSchema::Compile(
-            MakeJsonDocument(rad::JsonObject{{"$ref", "tree.json#/$defs/entry"}},
-                             "https://example.com/root.json"),
+            MakeJsonDocument(
+                rad::JsonObject{{"$ref", "tree.json#/$defs/entry"}},
+                "https://example.com/root.json"),
             options);
     };
 
@@ -1090,8 +1115,9 @@ TEST(JsonSchemaReferences, RecursiveResourceLimits)
             EXPECT_EQ(result.errors.back().instancePath, "");
             EXPECT_EQ(result.errors.back().schemaPath, "");
             EXPECT_EQ(result.errors.back().schemaUri, "https://example.com/cycle.json");
-            EXPECT_EQ(result.errors.back().message,
-                      "schema evaluation cycle detected without instance progress");
+            EXPECT_EQ(
+                result.errors.back().message,
+                "schema evaluation cycle detected without instance progress");
         }
     }
 }
@@ -1140,8 +1166,10 @@ TEST(JsonSchemaReferences, DynamicDiagnostics)
         EXPECT_EQ(compiled.error().schemaPath, testCase.path);
         EXPECT_EQ(compiled.error().schemaUri, rootUri);
     }
-    EXPECT_TRUE(rad::JsonSchema::Compile(
-        MakeJsonDocument(rad::JsonObject{{"$dynamicAnchor", "_node-1.2"}}), {.dialect = dialect}));
+    EXPECT_TRUE(
+        rad::JsonSchema::Compile(
+            MakeJsonDocument(rad::JsonObject{{"$dynamicAnchor", "_node-1.2"}}),
+            {.dialect = dialect}));
     for (const auto otherDraft :
          {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09})
     {
@@ -1210,8 +1238,9 @@ TEST(JsonSchemaReferences, DynamicAnchorTargetCompilation)
     ASSERT_TRUE(document);
     options.documents = {
         MakeJsonDocument(document.value(), "https://example.com/child.json"),
-        MakeJsonDocument(rad::JsonObject{{"$dynamicAnchor", "node"}, {"type", "string"}},
-                         "https://example.com/other.json"),
+        MakeJsonDocument(
+            rad::JsonObject{{"$dynamicAnchor", "node"}, {"type", "string"}},
+            "https://example.com/other.json"),
     };
     const auto root = rad::JsonObject{{"$ref", "child.json#/$defs/entry"}};
     const auto invalid = rad::JsonSchema::Compile(MakeJsonDocument(root, rootUri), options);
@@ -1238,8 +1267,9 @@ TEST(JsonSchemaReferences, MultipleOfTargetsAndCopies)
 {
     const std::string integerUri = "https://example.com/integer.json";
     const std::string fractionUri = "https://example.com/fraction.json";
-    for (const auto dialect : {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
-                               rad::JsonSchemaDialect::Draft2020_12})
+    for (const auto dialect :
+         {rad::JsonSchemaDialect::Draft7, rad::JsonSchemaDialect::Draft2019_09,
+          rad::JsonSchemaDialect::Draft2020_12})
     {
         SCOPED_TRACE(static_cast<int>(dialect));
         rad::JsonSchemaCompileOptions options{.dialect = dialect};
@@ -1248,9 +1278,12 @@ TEST(JsonSchemaReferences, MultipleOfTargetsAndCopies)
             MakeJsonDocument(rad::JsonObject{{"multipleOf", 0.25}}, fractionUri),
         };
         const auto compiled = rad::JsonSchema::Compile(
-            MakeJsonDocument(rad::JsonObject{{"properties", rad::JsonObject{
-                {"integer", rad::JsonObject{{"$ref", integerUri}}},
-                {"fraction", rad::JsonObject{{"$ref", fractionUri}}}}}}),
+            MakeJsonDocument(
+                rad::JsonObject{
+                    {"properties",
+                     rad::JsonObject{
+                         {"integer", rad::JsonObject{{"$ref", integerUri}}},
+                         {"fraction", rad::JsonObject{{"$ref", fractionUri}}}}}}),
             options);
         ASSERT_TRUE(compiled) << compiled.error().message;
         auto copied = compiled.value();
@@ -1260,15 +1293,15 @@ TEST(JsonSchemaReferences, MultipleOfTargetsAndCopies)
         {
             rad::JsonSchemaValidationOptions validation;
             validation.maxErrors = maxErrors;
-            EXPECT_TRUE(moved.Validate(rad::JsonObject{{"integer", 9.0}, {"fraction", 0.5}},
-                                       validation));
+            EXPECT_TRUE(
+                moved.Validate(rad::JsonObject{{"integer", 9.0}, {"fraction", 0.5}}, validation));
             const auto result =
                 moved.Validate(rad::JsonObject{{"integer", 10.0}, {"fraction", 0.625}}, validation);
             ASSERT_FALSE(result);
             ASSERT_EQ(result.errors.size(), maxErrors == 1 ? 1 : 2);
-            EXPECT_EQ(result.status, maxErrors == 1
-                                         ? rad::JsonSchemaValidationStatus::MaxErrorsReached
-                                         : rad::JsonSchemaValidationStatus::Completed);
+            EXPECT_EQ(
+                result.status, maxErrors == 1 ? rad::JsonSchemaValidationStatus::MaxErrorsReached
+                                              : rad::JsonSchemaValidationStatus::Completed);
             EXPECT_EQ(result.errors[0].instancePath, "/integer");
             EXPECT_EQ(result.errors[0].schemaUri, integerUri);
             EXPECT_EQ(result.errors[0].schemaPath, "/multipleOf");
@@ -1293,12 +1326,13 @@ TEST(JsonSchemaReferences, DynamicDivisorTargets)
     rad::JsonSchemaCompileOptions options;
     options.documents = {
         MakeJsonDocument(child.value(), childUri),
-        MakeJsonDocument(rad::JsonObject{{"$dynamicAnchor", "node"}, {"multipleOf", 7}},
-                         "https://example.com/other.json"),
+        MakeJsonDocument(
+            rad::JsonObject{{"$dynamicAnchor", "node"}, {"multipleOf", 7}},
+            "https://example.com/other.json"),
     };
     const auto compiled = rad::JsonSchema::Compile(
-        MakeJsonDocument(rad::JsonObject{{"$ref", "child.json#/$defs/entry"}},
-                         "https://example.com/root.json"),
+        MakeJsonDocument(
+            rad::JsonObject{{"$ref", "child.json#/$defs/entry"}}, "https://example.com/root.json"),
         options);
     ASSERT_TRUE(compiled) << compiled.error().message;
     EXPECT_TRUE(compiled.value().Validate(9.0));
@@ -1324,8 +1358,8 @@ TEST(JsonSchemaReferences, DynamicUnevaluatedAnnotations)
         {R"json({"$dynamicAnchor": "node",
                  "allOf": [{"properties": {"known": true}}],
                  "unevaluatedProperties": false})json",
-         R"json({"known": 1})json", R"json({"known": 1, "extra": 2})json",
-         "/extra", "/$defs/hidden/unevaluatedProperties"},
+         R"json({"known": 1})json", R"json({"known": 1, "extra": 2})json", "/extra",
+         "/$defs/hidden/unevaluatedProperties"},
         {R"json({"$dynamicAnchor": "node",
                  "allOf": [{"prefixItems": [true]}],
                  "unevaluatedItems": false})json",
@@ -1344,16 +1378,19 @@ TEST(JsonSchemaReferences, DynamicUnevaluatedAnnotations)
         rad::JsonSchemaCompileOptions options{.dialect = rad::JsonSchemaDialect::Draft2020_12};
         options.documents = {
             MakeJsonDocument(
-                rad::JsonObject{{"$defs", rad::JsonObject{
-                    {"entry", rad::JsonObject{{"$dynamicRef", "other.json#node"}}},
-                    {"hidden", hidden.value()}}}},
+                rad::JsonObject{
+                    {"$defs",
+                     rad::JsonObject{
+                         {"entry", rad::JsonObject{{"$dynamicRef", "other.json#node"}}},
+                         {"hidden", hidden.value()}}}},
                 childUri),
-            MakeJsonDocument(rad::JsonObject{{"$dynamicAnchor", "node"}},
-                             "https://example.com/other.json"),
+            MakeJsonDocument(
+                rad::JsonObject{{"$dynamicAnchor", "node"}}, "https://example.com/other.json"),
         };
         const auto compiled = rad::JsonSchema::Compile(
-            MakeJsonDocument(rad::JsonObject{{"$ref", "child.json#/$defs/entry"}},
-                             "https://example.com/root.json"),
+            MakeJsonDocument(
+                rad::JsonObject{{"$ref", "child.json#/$defs/entry"}},
+                "https://example.com/root.json"),
             options);
         ASSERT_TRUE(compiled) << compiled.error().message;
         auto copied = compiled.value();
@@ -1367,9 +1404,9 @@ TEST(JsonSchemaReferences, DynamicUnevaluatedAnnotations)
             const auto result = moved.Validate(invalid.value(), validation);
             ASSERT_FALSE(result);
             ASSERT_EQ(result.errors.size(), 1);
-            EXPECT_EQ(result.status, maxErrors == 1
-                                         ? rad::JsonSchemaValidationStatus::MaxErrorsReached
-                                         : rad::JsonSchemaValidationStatus::Completed);
+            EXPECT_EQ(
+                result.status, maxErrors == 1 ? rad::JsonSchemaValidationStatus::MaxErrorsReached
+                                              : rad::JsonSchemaValidationStatus::Completed);
             EXPECT_EQ(result.errors[0].instancePath, testCase.instancePath);
             EXPECT_EQ(result.errors[0].schemaPath, testCase.schemaPath);
             EXPECT_EQ(result.errors[0].schemaUri, childUri);
@@ -1426,8 +1463,9 @@ TEST(JsonSchemaReferences, DynamicResourceLimits)
             EXPECT_EQ(result.errors.back().instancePath, testCase.instancePath);
             EXPECT_EQ(result.errors.back().schemaPath, "");
             EXPECT_EQ(result.errors.back().schemaUri, "https://example.com/cycle.json");
-            EXPECT_EQ(result.errors.back().message,
-                      "schema evaluation cycle detected without instance progress");
+            EXPECT_EQ(
+                result.errors.back().message,
+                "schema evaluation cycle detected without instance progress");
         }
     }
 }

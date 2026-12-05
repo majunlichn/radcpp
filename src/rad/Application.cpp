@@ -44,9 +44,9 @@ namespace
 bool IsUtf8Locale(std::string_view name)
 {
     std::string normalized(name);
-    std::transform(normalized.begin(), normalized.end(), normalized.begin(),
-                   [](unsigned char character)
-                   { return static_cast<char>(std::tolower(character)); });
+    std::transform(
+        normalized.begin(), normalized.end(), normalized.begin(),
+        [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
     return normalized.find("utf-8") != std::string::npos ||
            normalized.find("utf8") != std::string::npos;
 }
@@ -183,8 +183,9 @@ void Application::DefaultTerminateHandler() noexcept
         if (errorHandle != nullptr && errorHandle != INVALID_HANDLE_VALUE)
         {
             DWORD written = 0;
-            WriteFile(errorHandle, fallback.data(), static_cast<DWORD>(fallback.size()), &written,
-                      nullptr);
+            WriteFile(
+                errorHandle, fallback.data(), static_cast<DWORD>(fallback.size()), &written,
+                nullptr);
         }
 #else
         const auto ignored = ::write(STDERR_FILENO, fallback.data(), fallback.size());

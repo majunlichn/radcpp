@@ -23,8 +23,8 @@ namespace
     case 1:
         return static_cast<std::uint8_t>(y * 255 / heightRange);
     case 2:
-        return static_cast<std::uint8_t>((widthRange - x + heightRange - y) * 255 /
-                                         (widthRange + heightRange));
+        return static_cast<std::uint8_t>(
+            (widthRange - x + heightRange - y) * 255 / (widthRange + heightRange));
     default:
         return ((x / 32 + y / 32) % 2) != 0 ? 255 : 64;
     }
@@ -57,9 +57,11 @@ void VerifyImage(const rad::ImageUnorm8& expected, const rad::ImageUnorm8& actua
         {
             for (int channel = 0; channel < expected.Channels(); ++channel)
             {
-                EXPECT_LE(std::abs(static_cast<int>(actual.Pixel(x, y)[channel]) -
-                                   static_cast<int>(expected.Pixel(x, y)[channel])),
-                          tolerance);
+                EXPECT_LE(
+                    std::abs(
+                        static_cast<int>(actual.Pixel(x, y)[channel]) -
+                        static_cast<int>(expected.Pixel(x, y)[channel])),
+                    tolerance);
             }
         }
     }
@@ -76,8 +78,9 @@ void VerifyRegion(const rad::ImageUnorm8& expected, const rad::ImageUnorm8& actu
         {
             for (int channel = 0; channel < actual.Channels(); ++channel)
             {
-                EXPECT_EQ(actual.Pixel(column, row)[channel],
-                          expected.Pixel(x + column, y + row)[channel]);
+                EXPECT_EQ(
+                    actual.Pixel(column, row)[channel],
+                    expected.Pixel(x + column, y + row)[channel]);
             }
         }
     }

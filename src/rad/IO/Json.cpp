@@ -9,8 +9,9 @@ namespace rad
 namespace
 {
 
-void PrettyJsonImpl(const JsonValue& value, std::string_view indent, std::string& output,
-                    std::string& currentIndent)
+void PrettyJsonImpl(
+    const JsonValue& value, std::string_view indent, std::string& output,
+    std::string& currentIndent)
 {
     switch (value.kind())
     {
@@ -126,8 +127,8 @@ Ref<JsonDocument> JsonDocument::FromValue(JsonValue root)
     return Ref<JsonDocument>(new JsonDocument(std::move(root)));
 }
 
-Result<Ref<JsonDocument>, JsonErrorCode> JsonDocument::Parse(std::string_view text,
-                                                             const JsonParseOptions& options)
+Result<Ref<JsonDocument>, JsonErrorCode> JsonDocument::Parse(
+    std::string_view text, const JsonParseOptions& options)
 {
     auto root = ParseJson(text, options);
     if (!root)
@@ -179,8 +180,8 @@ Result<const JsonValue*, JsonErrorCode> JsonDocument::Find(std::string_view poin
     return Success(value);
 }
 
-Result<JsonValue*, JsonErrorCode> JsonDocument::Set(std::string_view pointer, JsonValue value,
-                                                    const JsonSetPointerOptions& options)
+Result<JsonValue*, JsonErrorCode> JsonDocument::Set(
+    std::string_view pointer, JsonValue value, const JsonSetPointerOptions& options)
 {
     auto result =
         m_root.try_set_at_pointer({pointer.data(), pointer.size()}, std::move(value), options);
@@ -197,8 +198,7 @@ Result<JsonValue, JsonErrorCode> ParseJson(std::string_view text)
     return ParseJson(text, options);
 }
 
-Result<JsonValue, JsonErrorCode> ParseJson(std::string_view text,
-                                          const JsonParseOptions& options)
+Result<JsonValue, JsonErrorCode> ParseJson(std::string_view text, const JsonParseOptions& options)
 {
     JsonErrorCode error;
     auto value = boost::json::parse({text.data(), text.size()}, error, {}, options);

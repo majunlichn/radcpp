@@ -21,8 +21,8 @@ struct JsonSchemaDecimalNumber
 
 [[nodiscard]] bool IsNumber(const JsonValue& value) noexcept;
 [[nodiscard]] long double AsNumber(const JsonValue& value) noexcept;
-[[nodiscard]] std::partial_ordering CompareNumbers(const JsonValue& left,
-                                                  const JsonValue& right) noexcept;
+[[nodiscard]] std::partial_ordering CompareNumbers(
+    const JsonValue& left, const JsonValue& right) noexcept;
 [[nodiscard]] bool JsonSchemaEqual(const JsonValue& left, const JsonValue& right);
 // Unbounded recursive baseline for differential tests and profiling.
 [[nodiscard]] bool JsonSchemaEqualRecursive(const JsonValue& left, const JsonValue& right);
@@ -50,8 +50,8 @@ inline constexpr std::size_t JsonSchemaDuplicateHashThreshold = 32;
 [[nodiscard]] std::optional<std::size_t> FindDuplicateIndexPairwise(const JsonArray& values);
 
 template <typename Hasher = JsonSchemaValueHasher>
-[[nodiscard]] std::optional<std::size_t> FindDuplicateIndexHashed(const JsonArray& values,
-                                                                Hasher hash = {})
+[[nodiscard]] std::optional<std::size_t> FindDuplicateIndexHashed(
+    const JsonArray& values, Hasher hash = {})
 {
     boost::unordered_flat_map<std::uint64_t, std::size_t> buckets;
     buckets.reserve(values.size());

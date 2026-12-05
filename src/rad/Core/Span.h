@@ -30,9 +30,9 @@ template <std::ranges::contiguous_range R>
 using SpanRangeElement = std::remove_reference_t<std::ranges::range_reference_t<R>>;
 
 template <std::ranges::contiguous_range R>
-using SpanDeducedRangeElement =
-    std::conditional_t<std::is_lvalue_reference_v<R> || std::ranges::borrowed_range<R>,
-                       SpanRangeElement<R>, const SpanRangeElement<R>>;
+using SpanDeducedRangeElement = std::conditional_t<
+    std::is_lvalue_reference_v<R> || std::ranges::borrowed_range<R>, SpanRangeElement<R>,
+    const SpanRangeElement<R>>;
 
 } // namespace detail
 
@@ -53,32 +53,35 @@ public:
     }
 
     template <typename U>
-        requires((Extent == std::dynamic_extent || Extent == 1) &&
-                 !std::ranges::contiguous_range<U> && detail::SpanCompatibleElement<U, T>)
+        requires (
+            (Extent == std::dynamic_extent || Extent == 1) && !std::ranges::contiguous_range<U> &&
+            detail::SpanCompatibleElement<U, T>)
     constexpr Span(U& elem) :
         SpanBase(&elem, 1)
     {
     }
 
     template <typename U>
-        requires((Extent == std::dynamic_extent || Extent == 1) &&
-                 !std::ranges::contiguous_range<U> && detail::SpanCompatibleElement<const U, T>)
+        requires (
+            (Extent == std::dynamic_extent || Extent == 1) && !std::ranges::contiguous_range<U> &&
+            detail::SpanCompatibleElement<const U, T>)
     constexpr Span(const U& elem) :
         SpanBase(&elem, 1)
     {
     }
 
     constexpr Span(std::initializer_list<std::remove_const_t<T>> list)
-        requires(Extent == std::dynamic_extent && std::is_const_v<T>)
+        requires (Extent == std::dynamic_extent && std::is_const_v<T>)
         :
         SpanBase(list.begin(), list.size())
     {
     }
 
     template <std::ranges::contiguous_range R>
-        requires(Extent == std::dynamic_extent &&
-                 !std::same_as<std::remove_cvref_t<R>, Span<T, Extent>> &&
-                 detail::SpanCompatibleRange<R, T>)
+        requires (
+            Extent == std::dynamic_extent &&
+            !std::same_as<std::remove_cvref_t<R>, Span<T, Extent>> &&
+            detail::SpanCompatibleRange<R, T>)
     constexpr Span(R&& range) :
         SpanBase(std::ranges::data(range), std::ranges::size(range))
     {
@@ -89,11 +92,11 @@ template <typename T>
 Span(std::initializer_list<T> list) -> Span<const T>;
 
 template <typename T>
-    requires(!std::ranges::contiguous_range<T>)
+    requires (!std::ranges::contiguous_range<T>)
 Span(T& elem) -> Span<T>;
 
 template <typename T>
-    requires(!std::ranges::contiguous_range<T>)
+    requires (!std::ranges::contiguous_range<T>)
 Span(const T& elem) -> Span<const T>;
 
 template <std::ranges::contiguous_range R>
@@ -113,8 +116,9 @@ constexpr auto MakeSpan(R&& r)
     using ElementType = std::remove_reference_t<std::ranges::range_reference_t<R>>;
 
     // If the range is a temporary, force 'const' so you can't mutate a dying object.
-    using T = std::conditional_t<std::is_lvalue_reference_v<R> || std::ranges::borrowed_range<R>,
-                                 ElementType, const ElementType>;
+    using T = std::conditional_t<
+        std::is_lvalue_reference_v<R> || std::ranges::borrowed_range<R>, ElementType,
+        const ElementType>;
 
     return std::span<T>{std::ranges::data(r), std::ranges::size(r)};
 }
@@ -126,7 +130,7 @@ constexpr auto MakeSpan(const std::initializer_list<T>& list)
 }
 
 template <typename T>
-    requires(!std::ranges::contiguous_range<T>)
+    requires (!std::ranges::contiguous_range<T>)
 constexpr auto MakeSpan(T& element)
 {
     return std::span<T>(&element, 1);
@@ -135,7 +139,7 @@ constexpr auto MakeSpan(T& element)
 // Binds to single const lvalues OR single temporaries (e.g. MakeSpan(42)).
 // Temporaries will naturally become std::span<const T>.
 template <typename T>
-    requires(!std::ranges::contiguous_range<T>)
+    requires (!std::ranges::contiguous_range<T>)
 constexpr auto MakeSpan(const T& element)
 {
     return std::span<const T>(&element, 1);

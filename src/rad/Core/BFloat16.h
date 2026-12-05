@@ -10,7 +10,8 @@
 namespace rad
 {
 
-// The bfloat16 format was developed by Google Brain, an artificial intelligence research group at Google.
+// The bfloat16 format was developed by Google Brain, an artificial intelligence research group
+// at Google.
 // https://en.wikipedia.org/wiki/Bfloat16_floating-point_format
 
 // https://github.com/pytorch/pytorch/blob/main/torch/headeronly/util/BFloat16.h
@@ -175,56 +176,56 @@ template <std::floating_point T>
 }
 
 template <std::integral T>
-    requires(!std::same_as<std::remove_cv_t<T>, bool>)
+    requires (!std::same_as<std::remove_cv_t<T>, bool>)
 [[nodiscard]] constexpr BFloat16 operator+(BFloat16 lhs, T rhs) noexcept
 {
     return lhs + BFloat16{static_cast<float>(rhs)};
 }
 
 template <std::integral T>
-    requires(!std::same_as<std::remove_cv_t<T>, bool>)
+    requires (!std::same_as<std::remove_cv_t<T>, bool>)
 [[nodiscard]] constexpr BFloat16 operator-(BFloat16 lhs, T rhs) noexcept
 {
     return lhs - BFloat16{static_cast<float>(rhs)};
 }
 
 template <std::integral T>
-    requires(!std::same_as<std::remove_cv_t<T>, bool>)
+    requires (!std::same_as<std::remove_cv_t<T>, bool>)
 [[nodiscard]] constexpr BFloat16 operator*(BFloat16 lhs, T rhs) noexcept
 {
     return lhs * BFloat16{static_cast<float>(rhs)};
 }
 
 template <std::integral T>
-    requires(!std::same_as<std::remove_cv_t<T>, bool>)
+    requires (!std::same_as<std::remove_cv_t<T>, bool>)
 [[nodiscard]] constexpr BFloat16 operator/(BFloat16 lhs, T rhs) noexcept
 {
     return lhs / BFloat16{static_cast<float>(rhs)};
 }
 
 template <std::integral T>
-    requires(!std::same_as<std::remove_cv_t<T>, bool>)
+    requires (!std::same_as<std::remove_cv_t<T>, bool>)
 [[nodiscard]] constexpr BFloat16 operator+(T lhs, BFloat16 rhs) noexcept
 {
     return BFloat16{static_cast<float>(lhs)} + rhs;
 }
 
 template <std::integral T>
-    requires(!std::same_as<std::remove_cv_t<T>, bool>)
+    requires (!std::same_as<std::remove_cv_t<T>, bool>)
 [[nodiscard]] constexpr BFloat16 operator-(T lhs, BFloat16 rhs) noexcept
 {
     return BFloat16{static_cast<float>(lhs)} - rhs;
 }
 
 template <std::integral T>
-    requires(!std::same_as<std::remove_cv_t<T>, bool>)
+    requires (!std::same_as<std::remove_cv_t<T>, bool>)
 [[nodiscard]] constexpr BFloat16 operator*(T lhs, BFloat16 rhs) noexcept
 {
     return BFloat16{static_cast<float>(lhs)} * rhs;
 }
 
 template <std::integral T>
-    requires(!std::same_as<std::remove_cv_t<T>, bool>)
+    requires (!std::same_as<std::remove_cv_t<T>, bool>)
 [[nodiscard]] constexpr BFloat16 operator/(T lhs, BFloat16 rhs) noexcept
 {
     return BFloat16{static_cast<float>(lhs)} / rhs;
@@ -339,6 +340,6 @@ public:
     {
         return rad::BFloat16::FromBits(0x0001);
     }
-};
+}; // class numeric_limits<rad::BFloat16>
 
 } // namespace std

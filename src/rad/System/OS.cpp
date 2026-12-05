@@ -51,7 +51,8 @@ namespace
     const std::unique_ptr<wchar_t, decltype(&CoTaskMemFree)> ownedPath(path, CoTaskMemFree);
     if (FAILED(status))
     {
-        const auto code = HRESULT_FACILITY(status) == FACILITY_WIN32 ? HRESULT_CODE(status) : status;
+        const auto code =
+            HRESULT_FACILITY(status) == FACILITY_WIN32 ? HRESULT_CODE(status) : status;
         return Failure(std::error_code(static_cast<int>(code), std::system_category()));
     }
     return Success(FilePath(ownedPath.get()));
@@ -175,8 +176,9 @@ namespace
     }
     if (status.type() == FileType::not_found)
     {
-        ThrowError(std::make_error_code(std::errc::no_such_file_or_directory),
-                   followSymlinks ? "os::stat" : "os::lstat");
+        ThrowError(
+            std::make_error_code(std::errc::no_such_file_or_directory),
+            followSymlinks ? "os::stat" : "os::lstat");
     }
 
     result.type = status.type();
@@ -238,8 +240,9 @@ void ValidateEnvironmentKey(std::string_view key)
     }
 }
 
-[[nodiscard]] bool StatusMatches(const FilePath& value, bool useSymlinkStatus,
-                                 bool (*predicate)(std::filesystem::file_status)) noexcept
+[[nodiscard]] bool StatusMatches(
+    const FilePath& value, bool useSymlinkStatus,
+    bool (*predicate)(std::filesystem::file_status)) noexcept
 {
     std::error_code error;
     const auto status = useSymlinkStatus ? std::filesystem::symlink_status(value, error)
@@ -301,8 +304,9 @@ FilePath executable_path()
             GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
         if (size == 0)
         {
-            ThrowError(std::error_code(static_cast<int>(GetLastError()), std::system_category()),
-                       "os::executable_path");
+            ThrowError(
+                std::error_code(static_cast<int>(GetLastError()), std::system_category()),
+                "os::executable_path");
         }
         if (size < buffer.size())
         {
@@ -528,8 +532,9 @@ void replace(const FilePath& source, const FilePath& destination)
 #if defined(RAD_OS_WINDOWS)
     if (!MoveFileExW(source.c_str(), destination.c_str(), MOVEFILE_REPLACE_EXISTING))
     {
-        ThrowError(std::error_code(static_cast<int>(GetLastError()), std::system_category()),
-                   "os::replace");
+        ThrowError(
+            std::error_code(static_cast<int>(GetLastError()), std::system_category()),
+            "os::replace");
     }
 #else
     rad::os::rename(source, destination);
@@ -657,8 +662,9 @@ std::optional<std::string> getenv(std::string_view key)
     const DWORD written = GetEnvironmentVariableW(wideKey.c_str(), value.data(), required);
     if (written >= required)
     {
-        ThrowError(std::error_code(static_cast<int>(GetLastError()), std::system_category()),
-                   "os::getenv");
+        ThrowError(
+            std::error_code(static_cast<int>(GetLastError()), std::system_category()),
+            "os::getenv");
     }
     value.resize(written);
     return WideToUtf8(value);
@@ -677,8 +683,9 @@ void putenv(std::string_view key, std::string_view value)
     const std::wstring wideValue = Utf8ToWide(value);
     if (!SetEnvironmentVariableW(wideKey.c_str(), wideValue.c_str()))
     {
-        ThrowError(std::error_code(static_cast<int>(GetLastError()), std::system_category()),
-                   "os::putenv");
+        ThrowError(
+            std::error_code(static_cast<int>(GetLastError()), std::system_category()),
+            "os::putenv");
     }
 #else
     const std::string nativeKey(key);
@@ -700,8 +707,8 @@ void unsetenv(std::string_view key)
         const DWORD error = GetLastError();
         if (error != ERROR_ENVVAR_NOT_FOUND)
         {
-            ThrowError(std::error_code(static_cast<int>(error), std::system_category()),
-                       "os::unsetenv");
+            ThrowError(
+                std::error_code(static_cast<int>(error), std::system_category()), "os::unsetenv");
         }
     }
 #else
@@ -727,8 +734,9 @@ std::unordered_map<std::string, std::string> environ()
     std::unique_ptr<wchar_t, decltype(freeBlock)> block(GetEnvironmentStringsW(), freeBlock);
     if (block == nullptr)
     {
-        ThrowError(std::error_code(static_cast<int>(GetLastError()), std::system_category()),
-                   "os::environ");
+        ThrowError(
+            std::error_code(static_cast<int>(GetLastError()), std::system_category()),
+            "os::environ");
     }
     for (const wchar_t* item = block.get(); *item != L'\0'; item += std::wcslen(item) + 1)
     {
@@ -736,8 +744,8 @@ std::unordered_map<std::string, std::string> environ()
         const std::size_t equals = entry.find(L'=', entry.starts_with(L'=') ? 1U : 0U);
         if (equals != std::wstring_view::npos)
         {
-            result.emplace(WideToUtf8(entry.substr(0, equals)),
-                           WideToUtf8(entry.substr(equals + 1)));
+            result.emplace(
+                WideToUtf8(entry.substr(0, equals)), WideToUtf8(entry.substr(equals + 1)));
         }
     }
 #else
@@ -822,8 +830,9 @@ std::string getlogin()
     DWORD size = static_cast<DWORD>(value.size());
     if (!GetUserNameW(value.data(), &size))
     {
-        ThrowError(std::error_code(static_cast<int>(GetLastError()), std::system_category()),
-                   "os::getlogin");
+        ThrowError(
+            std::error_code(static_cast<int>(GetLastError()), std::system_category()),
+            "os::getlogin");
     }
     value.resize(size > 0 ? size - 1 : 0);
     return WideToUtf8(value);
@@ -870,13 +879,13 @@ std::vector<std::byte> urandom(std::size_t size)
     {
         const auto chunk = static_cast<ULONG>(
             std::min(size - offset, static_cast<std::size_t>(std::numeric_limits<ULONG>::max())));
-        const NTSTATUS status =
-            BCryptGenRandom(nullptr, reinterpret_cast<PUCHAR>(result.data() + offset), chunk,
-                            BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+        const NTSTATUS status = BCryptGenRandom(
+            nullptr, reinterpret_cast<PUCHAR>(result.data() + offset), chunk,
+            BCRYPT_USE_SYSTEM_PREFERRED_RNG);
         if (status < 0)
         {
-            ThrowError(std::error_code(static_cast<int>(status), std::system_category()),
-                       "os::urandom");
+            ThrowError(
+                std::error_code(static_cast<int>(status), std::system_category()), "os::urandom");
         }
         offset += chunk;
     }
@@ -1069,8 +1078,8 @@ bool ismount(const FilePath& value) noexcept
     }
 
     std::wstring volumePath(32768, L'\0');
-    if (!GetVolumePathNameW(absolute.c_str(), volumePath.data(),
-                            static_cast<DWORD>(volumePath.size())))
+    if (!GetVolumePathNameW(
+            absolute.c_str(), volumePath.data(), static_cast<DWORD>(volumePath.size())))
     {
         return false;
     }
@@ -1114,8 +1123,9 @@ FilePath normcase(const FilePath& value)
 {
 #if defined(RAD_OS_WINDOWS)
     std::wstring native = value.native();
-    std::transform(native.begin(), native.end(), native.begin(), [](wchar_t character)
-                   { return character == L'/' ? L'\\' : std::towlower(character); });
+    std::transform(
+        native.begin(), native.end(), native.begin(),
+        [](wchar_t character) { return character == L'/' ? L'\\' : std::towlower(character); });
     return FilePath(std::move(native));
 #else
     return value;
@@ -1219,9 +1229,9 @@ std::pair<FilePath, FilePath> splitext(const FilePath& value)
         return {value, FilePath{}};
     }
 
-    const bool hasExtension =
-        std::any_of(filename.begin(), filename.begin() + static_cast<std::ptrdiff_t>(dot),
-                    [](Char character) { return character != static_cast<Char>('.'); });
+    const bool hasExtension = std::any_of(
+        filename.begin(), filename.begin() + static_cast<std::ptrdiff_t>(dot),
+        [](Char character) { return character != static_cast<Char>('.'); });
     if (!hasExtension)
     {
         return {value, FilePath{}};

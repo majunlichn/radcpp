@@ -48,13 +48,13 @@ namespace
     {
         return false;
     }
-    return std::all_of(value.begin() + 1, value.end(),
-                       [&](char c)
-                       {
-                           return isLetter(c) || (c >= '0' && c <= '9') || c == '-' || c == '_' ||
-                                  c == '.' ||
-                                  (dialect != JsonSchemaDialect::Draft2020_12 && c == ':');
-                       });
+    return std::all_of(
+        value.begin() + 1, value.end(),
+        [&](char c)
+        {
+            return isLetter(c) || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' ||
+                   (dialect != JsonSchemaDialect::Draft2020_12 && c == ':');
+        });
 }
 
 class ReferenceIndexBuilder
@@ -63,16 +63,14 @@ public:
     using Targets = JsonSchemaStringMap<JsonSchemaReferences::Resolution>;
     using Target = JsonSchemaReferences::Target;
 
-    ReferenceIndexBuilder(std::vector<Ref<const JsonDocument>>& root,
-                          std::vector<std::string>& uris,
-                          JsonSchemaStringMap<std::string>& schemaResources,
-                          JsonSchemaStringMap<JsonSchemaVocabularyProfile>& profiles,
-                          JsonSchemaStringMap<JsonSchemaCompileError>& profileErrors,
-                          const JsonSchemaReferences& references,
-                          JsonSchemaDialectResolver& dialectResolver,
-                          const JsonSchemaVocabularyProfile& rootProfile,
-                          const JsonSchemaCompileOptions& options, JsonSchemaDialect dialect,
-                          std::size_t maxDepth) :
+    ReferenceIndexBuilder(
+        std::vector<Ref<const JsonDocument>>& root, std::vector<std::string>& uris,
+        JsonSchemaStringMap<std::string>& schemaResources,
+        JsonSchemaStringMap<JsonSchemaVocabularyProfile>& profiles,
+        JsonSchemaStringMap<JsonSchemaCompileError>& profileErrors,
+        const JsonSchemaReferences& references, JsonSchemaDialectResolver& dialectResolver,
+        const JsonSchemaVocabularyProfile& rootProfile, const JsonSchemaCompileOptions& options,
+        JsonSchemaDialect dialect, std::size_t maxDepth) :
         m_root(root),
         m_uris(uris),
         m_schemaResources(schemaResources),
@@ -288,8 +286,9 @@ private:
         return true;
     }
 
-    void Error(std::string_view path, std::string message,
-               JsonSchemaCompileErrorCode code = JsonSchemaCompileErrorCode::InvalidSchema)
+    void Error(
+        std::string_view path, std::string message,
+        JsonSchemaCompileErrorCode code = JsonSchemaCompileErrorCode::InvalidSchema)
     {
         if (!m_error)
         {
@@ -297,18 +296,18 @@ private:
         }
     }
 
-    [[nodiscard]] std::optional<boost::urls::url> ResolveUri(std::string_view text,
-                                                             std::string_view base,
-                                                             std::string_view path,
-                                                             bool reference = false)
+    [[nodiscard]] std::optional<boost::urls::url> ResolveUri(
+        std::string_view text, std::string_view base, std::string_view path, bool reference = false)
     {
         const auto error = [&](std::string message)
         {
             if (reference)
             {
-                m_resolutionError =
-                    JsonSchemaCompileError{JsonSchemaCompileErrorCode::InvalidSchema, {},
-                                           std::string(path), std::move(message)};
+                m_resolutionError = JsonSchemaCompileError{
+                    JsonSchemaCompileErrorCode::InvalidSchema,
+                    {},
+                    std::string(path),
+                    std::move(message)};
             }
             else
             {
@@ -332,8 +331,9 @@ private:
         return result;
     }
 
-    void Register(std::unordered_map<std::string, std::string>& table, std::string uri,
-                  const std::string& path, std::string_view keywordPath)
+    void Register(
+        std::unordered_map<std::string, std::string>& table, std::string uri,
+        const std::string& path, std::string_view keywordPath)
     {
         if (!m_cataloging && &table == &m_resources)
         {
@@ -361,8 +361,8 @@ private:
         }
     }
 
-    void Index(const JsonValue& schema, const std::string& path, std::string base,
-               std::size_t depth)
+    void Index(
+        const JsonValue& schema, const std::string& path, std::string base, std::size_t depth)
     {
         if (m_error || m_scopes.contains(path))
         {
@@ -370,8 +370,9 @@ private:
         }
         if (depth > m_maxDepth)
         {
-            Error(path, "maximum schema depth exceeded",
-                  JsonSchemaCompileErrorCode::DepthLimitExceeded);
+            Error(
+                path, "maximum schema depth exceeded",
+                JsonSchemaCompileErrorCode::DepthLimitExceeded);
             return;
         }
         auto profile = ParentProfile(path);
@@ -441,8 +442,9 @@ private:
                     if (!anchor->is_string() ||
                         !IsAnchor(StringView(anchor->as_string()), m_dialect))
                     {
-                        Error(keywordPath,
-                              std::string(keyword) + " must be a valid plain-name identifier");
+                        Error(
+                            keywordPath,
+                            std::string(keyword) + " must be a valid plain-name identifier");
                         return;
                     }
                     auto uri = boost::urls::url(base);
@@ -464,9 +466,10 @@ private:
                 const auto keywordPath = ChildPath(path, "$schema");
                 if (!declared->is_string())
                 {
-                    m_profileErrors.emplace(path, PublicError(
-                        JsonSchemaCompileErrorCode::InvalidSchema, keywordPath,
-                        "$schema must be a string"));
+                    m_profileErrors.emplace(
+                        path, PublicError(
+                                  JsonSchemaCompileErrorCode::InvalidSchema, keywordPath,
+                                  "$schema must be a string"));
                     return;
                 }
                 const bool resourceRoot =
@@ -474,8 +477,9 @@ private:
                 if (m_dialect != JsonSchemaDialect::Draft7 && !resourceRoot)
                 {
                     m_profileErrors.emplace(
-                        path, PublicError(JsonSchemaCompileErrorCode::InvalidSchema, keywordPath,
-                                          "$schema must be declared at a resource root"));
+                        path, PublicError(
+                                  JsonSchemaCompileErrorCode::InvalidSchema, keywordPath,
+                                  "$schema must be declared at a resource root"));
                     return;
                 }
                 auto selected = m_dialectResolver.Resolve(
@@ -490,9 +494,10 @@ private:
                 {
                     if (!m_cataloging)
                     {
-                        m_profileErrors.emplace(path, PublicError(
-                            JsonSchemaCompileErrorCode::UnsupportedFeature, keywordPath,
-                            "mixed base schema drafts are not supported"));
+                        m_profileErrors.emplace(
+                            path, PublicError(
+                                      JsonSchemaCompileErrorCode::UnsupportedFeature, keywordPath,
+                                      "mixed base schema drafts are not supported"));
                         return;
                     }
                 }
@@ -528,10 +533,10 @@ private:
             {
                 continue;
             }
-            ForEachJsonSchemaChild(*value, ChildPath(path, description.name),
-                                   description.Shape(m_dialect),
-                                   [&](const JsonValue& child, std::string childPath, bool)
-                                   { Index(child, childPath, base, depth + 1); });
+            ForEachJsonSchemaChild(
+                *value, ChildPath(path, description.name), description.Shape(m_dialect),
+                [&](const JsonValue& child, std::string childPath, bool)
+                { Index(child, childPath, base, depth + 1); });
         }
     }
 
@@ -565,15 +570,14 @@ private:
         }
     }
 
-    [[nodiscard]] JsonSchemaCompileError PublicError(JsonSchemaCompileErrorCode code,
-                                                     std::string_view path,
-                                                     std::string message) const
+    [[nodiscard]] JsonSchemaCompileError PublicError(
+        JsonSchemaCompileErrorCode code, std::string_view path, std::string message) const
     {
         return {code, m_graph.SchemaUri(path), m_graph.SchemaPath(path), std::move(message)};
     }
 
-    [[nodiscard]] Target AnchorTarget(const std::string& path, const boost::urls::url& uri,
-                                      std::string_view keyword) const
+    [[nodiscard]] Target AnchorTarget(
+        const std::string& path, const boost::urls::url& uri, std::string_view keyword) const
     {
         const bool dynamic =
             keyword == "$dynamicRef" && m_dynamicAnchors.contains(std::string(uri.buffer()));
@@ -601,14 +605,15 @@ private:
         const auto& reference = schema->as_object().at(source.keyword);
         if (!reference.is_string())
         {
-            m_resolutionError =
-                JsonSchemaCompileError{JsonSchemaCompileErrorCode::InvalidSchema, {},
-                                       keywordPath, std::string(source.keyword) + " must be a string"};
+            m_resolutionError = JsonSchemaCompileError{
+                JsonSchemaCompileErrorCode::InvalidSchema,
+                {},
+                keywordPath,
+                std::string(source.keyword) + " must be a string"};
             return std::nullopt;
         }
-        auto uri =
-            ResolveUri(StringView(reference.as_string()), m_scopes.at(source.path),
-                       keywordPath, true);
+        auto uri = ResolveUri(
+            StringView(reference.as_string()), m_scopes.at(source.path), keywordPath, true);
         if (!uri)
         {
             return std::nullopt;
@@ -616,7 +621,9 @@ private:
         if (source.keyword == "$recursiveRef" && StringView(reference.as_string()) != "#")
         {
             m_resolutionError = JsonSchemaCompileError{
-                JsonSchemaCompileErrorCode::UnsupportedFeature, {}, keywordPath,
+                JsonSchemaCompileErrorCode::UnsupportedFeature,
+                {},
+                keywordPath,
                 "$recursiveRef supports only the value \"#\""};
             return std::nullopt;
         }
@@ -662,7 +669,9 @@ private:
                     if (!parsed)
                     {
                         m_error = JsonSchemaCompileError{
-                            JsonSchemaCompileErrorCode::InvalidJson, {}, keywordPath,
+                            JsonSchemaCompileErrorCode::InvalidJson,
+                            {},
+                            keywordPath,
                             "invalid bundled meta-schema " + identifier + ": " +
                                 parsed.error().message()};
                         return std::nullopt;
@@ -673,7 +682,9 @@ private:
                 }
             }
             m_resolutionError = JsonSchemaCompileError{
-                JsonSchemaCompileErrorCode::UnsupportedFeature, {}, keywordPath,
+                JsonSchemaCompileErrorCode::UnsupportedFeature,
+                {},
+                keywordPath,
                 "schema document is not registered: " + std::string(uri->buffer())};
             return std::nullopt;
         }
@@ -705,10 +716,11 @@ private:
                 }
                 return AnchorTarget(named->second, canonical, source.keyword);
             }
-            m_resolutionError =
-                JsonSchemaCompileError{JsonSchemaCompileErrorCode::InvalidSchema, {},
-                                       keywordPath,
-                                       std::string(source.keyword) + " anchor does not exist"};
+            m_resolutionError = JsonSchemaCompileError{
+                JsonSchemaCompileErrorCode::InvalidSchema,
+                {},
+                keywordPath,
+                std::string(source.keyword) + " anchor does not exist"};
             return std::nullopt;
         }
         const auto targetPath = resource->second + fragment;
@@ -721,7 +733,9 @@ private:
         if (FindJsonSchemaValue(m_root, targetPath) == nullptr)
         {
             m_resolutionError = JsonSchemaCompileError{
-                JsonSchemaCompileErrorCode::InvalidSchema, {}, keywordPath,
+                JsonSchemaCompileErrorCode::InvalidSchema,
+                {},
+                keywordPath,
                 std::string(source.keyword) +
                     " target does not exist or has an invalid JSON Pointer"};
             return std::nullopt;
@@ -825,8 +839,8 @@ const JsonValue* FindJsonSchemaValue(const JsonValue& root, std::string_view poi
     return value;
 }
 
-const JsonValue* FindJsonSchemaValue(std::span<const Ref<const JsonDocument>> documents,
-                                     std::string_view pointer)
+const JsonValue* FindJsonSchemaValue(
+    std::span<const Ref<const JsonDocument>> documents, std::string_view pointer)
 {
     if (pointer.empty() || pointer.front() != '/')
     {
@@ -841,9 +855,9 @@ const JsonValue* FindJsonSchemaValue(std::span<const Ref<const JsonDocument>> do
     {
         return nullptr;
     }
-    return FindJsonSchemaValue(documents[index]->Root(), end == std::string_view::npos
-                                                             ? std::string_view{}
-                                                             : pointer.substr(end));
+    return FindJsonSchemaValue(
+        documents[index]->Root(),
+        end == std::string_view::npos ? std::string_view{} : pointer.substr(end));
 }
 
 Result<JsonSchemaReferences, JsonSchemaCompileError> JsonSchemaReferences::Compile(
@@ -852,17 +866,20 @@ Result<JsonSchemaReferences, JsonSchemaCompileError> JsonSchemaReferences::Compi
 {
     if (!document)
     {
-        return Failure(JsonSchemaCompileError{
-            JsonSchemaCompileErrorCode::InvalidSchema, {}, {}, "root schema document is null"});
+        return Failure(
+            JsonSchemaCompileError{
+                JsonSchemaCompileErrorCode::InvalidSchema, {}, {}, "root schema document is null"});
     }
     for (const auto& registered : options.documents)
     {
         if (!registered)
         {
-            return Failure(JsonSchemaCompileError{JsonSchemaCompileErrorCode::InvalidSchema,
-                                                  document->Uri(),
-                                                  {},
-                                                  "registered schema document is null"});
+            return Failure(
+                JsonSchemaCompileError{
+                    JsonSchemaCompileErrorCode::InvalidSchema,
+                    document->Uri(),
+                    {},
+                    "registered schema document is null"});
         }
     }
     const auto& schema = document->Root();
@@ -873,9 +890,10 @@ Result<JsonSchemaReferences, JsonSchemaCompileError> JsonSchemaReferences::Compi
     {
         if (!declared->is_string())
         {
-            return Failure(JsonSchemaCompileError{JsonSchemaCompileErrorCode::InvalidSchema,
-                                                  document->Uri(), "/$schema",
-                                                  "$schema must be a string"});
+            return Failure(
+                JsonSchemaCompileError{
+                    JsonSchemaCompileErrorCode::InvalidSchema, document->Uri(), "/$schema",
+                    "$schema must be a string"});
         }
         auto selected = resolver.Resolve(StringView(declared->as_string()));
         if (!selected)
@@ -888,10 +906,10 @@ Result<JsonSchemaReferences, JsonSchemaCompileError> JsonSchemaReferences::Compi
     references.m_dialect = rootProfile.dialect;
     references.m_documents.push_back(document);
     references.m_uris.push_back(document->Uri());
-    ReferenceIndexBuilder builder(references.m_documents, references.m_uris,
-                                  references.m_schemaResources, references.m_profiles,
-                                  references.m_profileErrors, references, resolver, rootProfile,
-                                  options, rootProfile.dialect, maxDepth);
+    ReferenceIndexBuilder builder(
+        references.m_documents, references.m_uris, references.m_schemaResources,
+        references.m_profiles, references.m_profileErrors, references, resolver, rootProfile,
+        options, rootProfile.dialect, maxDepth);
     auto targets = builder.Build();
     if (!targets)
     {
@@ -1026,9 +1044,9 @@ const JsonSchemaRegex* JsonSchemaReferences::FindPattern(const JsonValue& owner)
 
 void JsonSchemaReferences::SetDivisors(Divisors divisors)
 {
-    std::sort(divisors.begin(), divisors.end(),
-              [](const Divisor& left, const Divisor& right)
-              { return std::less<const JsonValue*>{}(left.value, right.value); });
+    std::sort(
+        divisors.begin(), divisors.end(), [](const Divisor& left, const Divisor& right)
+        { return std::less<const JsonValue*>{}(left.value, right.value); });
     m_divisors = std::move(divisors);
 }
 

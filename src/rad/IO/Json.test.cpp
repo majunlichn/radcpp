@@ -112,8 +112,9 @@ TEST(JsonDocument, SetPointersAndLimits)
     rad::JsonSetPointerOptions options;
     options.max_created_elements = 3;
     ASSERT_TRUE(document->Set("/a~1~0/4", 5, options));
-    EXPECT_EQ(document->Root().as_object().at("a/~").as_array(),
-              (rad::JsonArray{3, 2, nullptr, nullptr, 5}));
+    EXPECT_EQ(
+        document->Root().as_object().at("a/~").as_array(),
+        (rad::JsonArray{3, 2, nullptr, nullptr, 5}));
     const auto invalidPointer = document->Set("invalid", 1);
     ASSERT_FALSE(invalidPointer);
     EXPECT_EQ(invalidPointer.error(), boost::json::error::missing_slash);
@@ -124,15 +125,17 @@ TEST(JsonDocument, SetPointersAndLimits)
     EXPECT_FALSE(document->Root().as_bool());
 }
 
-static_assert(std::is_same_v<decltype(rad::JsonValueRef(std::declval<rad::JsonValue&>())),
-                             rad::JsonValueRef<rad::JsonValue>>);
-static_assert(std::is_same_v<decltype(rad::JsonValueRef(std::declval<const rad::JsonValue&>())),
-                             rad::JsonValueRef<const rad::JsonValue>>);
+static_assert(std::is_same_v<
+              decltype(rad::JsonValueRef(std::declval<rad::JsonValue&>())),
+              rad::JsonValueRef<rad::JsonValue>>);
+static_assert(std::is_same_v<
+              decltype(rad::JsonValueRef(std::declval<const rad::JsonValue&>())),
+              rad::JsonValueRef<const rad::JsonValue>>);
 static_assert(!std::is_constructible_v<rad::JsonValueRef<const rad::JsonValue>, rad::JsonValue&&>);
 static_assert(
     !std::is_constructible_v<rad::JsonValueRef<const rad::JsonValue>, const rad::JsonValue&&>);
-static_assert(!std::is_convertible_v<rad::JsonValueRef<const rad::JsonValue>,
-                                     rad::JsonValueRef<rad::JsonValue>>);
+static_assert(!std::is_convertible_v<
+              rad::JsonValueRef<const rad::JsonValue>, rad::JsonValueRef<rad::JsonValue>>);
 
 TEST(JsonValueRef, LookupBorrowsValues)
 {

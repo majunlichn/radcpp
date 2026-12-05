@@ -27,16 +27,17 @@ constexpr auto Lookup = []
     {
         result[index++] = {&keyword, JsonSchemaKeywordBit(keyword.name)};
     }
-    std::sort(result.begin(), result.end(), [](const auto& left, const auto& right)
-              { return left.keyword->name < right.keyword->name; });
+    std::sort(
+        result.begin(), result.end(), [](const auto& left, const auto& right)
+        { return left.keyword->name < right.keyword->name; });
     return result;
 }();
 
 [[nodiscard]] const LookupEntry* FindLookupEntry(std::string_view name)
 {
-    const auto found = std::lower_bound(Lookup.begin(), Lookup.end(), name,
-                                        [](const auto& entry, std::string_view value)
-                                        { return entry.keyword->name < value; });
+    const auto found = std::lower_bound(
+        Lookup.begin(), Lookup.end(), name,
+        [](const auto& entry, std::string_view value) { return entry.keyword->name < value; });
     return found != Lookup.end() && found->keyword->name == name ? &*found : nullptr;
 }
 

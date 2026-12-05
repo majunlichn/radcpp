@@ -74,8 +74,7 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
             << "Required JSON Schema draft directory not found: " << testsDirectory.string();
         const auto optionalDirectory = testsDirectory / "optional";
         ASSERT_TRUE(std::filesystem::is_directory(optionalDirectory))
-            << "Required JSON Schema optional directory not found: "
-            << optionalDirectory.string();
+            << "Required JSON Schema optional directory not found: " << optionalDirectory.string();
         std::size_t suiteExecutedCases = 0;
         std::size_t suiteReferenceCases = 0;
         std::size_t suiteOptionalCases = 0;
@@ -93,8 +92,9 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
         for (const auto& entry : std::filesystem::directory_iterator(optionalDirectory))
         {
             if (entry.is_regular_file() && entry.path().extension() == ".json" &&
-                std::find(std::begin(unsupportedOptionalFiles), std::end(unsupportedOptionalFiles),
-                          entry.path().filename().string()) == std::end(unsupportedOptionalFiles))
+                std::find(
+                    std::begin(unsupportedOptionalFiles), std::end(unsupportedOptionalFiles),
+                    entry.path().filename().string()) == std::end(unsupportedOptionalFiles))
             {
                 files.push_back(entry.path());
             }
@@ -131,9 +131,8 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
                 if (!compiled)
                 {
                     ++failedCompileGroups;
-                    ADD_FAILURE() << compiled.error().schemaUri
-                                  << compiled.error().schemaPath << ": "
-                                  << compiled.error().message;
+                    ADD_FAILURE() << compiled.error().schemaUri << compiled.error().schemaPath
+                                  << ": " << compiled.error().message;
                     continue;
                 }
 
@@ -141,8 +140,7 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
                 {
                     const auto& test = testValue.as_object();
                     const auto& testDescription = test.at("description").as_string();
-                    SCOPED_TRACE(
-                        std::string(testDescription.data(), testDescription.size()));
+                    SCOPED_TRACE(std::string(testDescription.data(), testDescription.size()));
 
                     const bool expected = test.at("valid").as_bool();
                     const auto result = compiled.value().Validate(test.at("data"));
@@ -155,21 +153,22 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
                     {
                         ++suiteOptionalCases;
                     }
-                    EXPECT_EQ(static_cast<bool>(result), expected)
-                        << std::format("data: {}\n{}",
-                                       rad::PrettyJson(test.at("data")),
-                                       FormatValidationErrors(result));
-                    EXPECT_TRUE(result.status == rad::JsonSchemaValidationStatus::Completed ||
-                                result.status == rad::JsonSchemaValidationStatus::MaxErrorsReached)
+                    EXPECT_EQ(static_cast<bool>(result), expected) << std::format(
+                        "data: {}\n{}", rad::PrettyJson(test.at("data")),
+                        FormatValidationErrors(result));
+                    EXPECT_TRUE(
+                        result.status == rad::JsonSchemaValidationStatus::Completed ||
+                        result.status == rad::JsonSchemaValidationStatus::MaxErrorsReached)
                         << FormatValidationErrors(result);
                     rad::JsonSchemaValidationOptions limitedOptions;
                     limitedOptions.maxErrors = 1;
                     const auto limited = compiled.value().Validate(test.at("data"), limitedOptions);
                     EXPECT_EQ(static_cast<bool>(limited), expected)
                         << FormatValidationErrors(limited);
-                    EXPECT_EQ(limited.status,
-                              expected ? rad::JsonSchemaValidationStatus::Completed
-                                       : rad::JsonSchemaValidationStatus::MaxErrorsReached)
+                    EXPECT_EQ(
+                        limited.status, expected
+                                            ? rad::JsonSchemaValidationStatus::Completed
+                                            : rad::JsonSchemaValidationStatus::MaxErrorsReached)
                         << FormatValidationErrors(limited);
                     EXPECT_LE(limited.errors.size(), 1);
                 }

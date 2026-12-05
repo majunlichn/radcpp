@@ -25,7 +25,7 @@ public:
         Exception("derived failure")
     {
     }
-};
+}; // class DerivedException
 
 RAD_NOINLINE DerivedException MakeDerivedException()
 {
@@ -44,10 +44,10 @@ TEST(Exception, CapturesDiagnostics)
 
     EXPECT_STREQ(error.what(), "test failure");
     EXPECT_EQ(error.Message(), "test failure");
-    EXPECT_NE(std::string{error.Location().file_name()}.find("Exception.test.cpp"),
-              std::string::npos);
-    EXPECT_NE(std::string{error.Location().function_name()}.find("MakeException"),
-              std::string::npos);
+    EXPECT_NE(
+        std::string{error.Location().file_name()}.find("Exception.test.cpp"), std::string::npos);
+    EXPECT_NE(
+        std::string{error.Location().function_name()}.find("MakeException"), std::string::npos);
     EXPECT_FALSE(error.StackTrace().empty());
 
     rad::Exception errorWithContext = error;
@@ -85,8 +85,8 @@ TEST(Exception, ThrowCapturesDerivedThrowSite)
     catch (const DerivedException& error)
     {
         EXPECT_EQ(error.Location().line(), expectedLine);
-        EXPECT_NE(std::string{error.Location().function_name()}.find("TestBody"),
-                  std::string::npos);
+        EXPECT_NE(
+            std::string{error.Location().function_name()}.find("TestBody"), std::string::npos);
 #if defined(_WIN32) && defined(_DEBUG)
         EXPECT_NE(error.StackTrace().find("TestBody"), std::string::npos);
 #endif

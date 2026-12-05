@@ -22,8 +22,8 @@ concept SizedRandomAccessRange = std::ranges::random_access_range<T> && std::ran
 
 // Copies the elements of r into a std::vector.
 template <std::ranges::input_range R>
-    requires std::constructible_from<std::ranges::range_value_t<R>,
-                                     std::ranges::range_reference_t<R>>
+    requires std::constructible_from<
+        std::ranges::range_value_t<R>, std::ranges::range_reference_t<R>>
 [[nodiscard]] std::vector<std::ranges::range_value_t<R>> ToVector(R&& r)
 {
     std::vector<std::ranges::range_value_t<R>> result;
@@ -45,9 +45,9 @@ namespace detail
 // indices that may be negative or past either end. Returns the number of selected elements
 // and rewrites start to the first selected index when the result is non-empty.
 // https://github.com/python/cpython/blob/main/Objects/sliceobject.c
-[[nodiscard]] constexpr std::ptrdiff_t NormalizeSlice(std::ptrdiff_t length, std::ptrdiff_t& start,
-                                                      std::ptrdiff_t& stop,
-                                                      std::ptrdiff_t step) noexcept
+[[nodiscard]] constexpr std::ptrdiff_t NormalizeSlice(
+    std::ptrdiff_t length, std::ptrdiff_t& start, std::ptrdiff_t& stop,
+    std::ptrdiff_t step) noexcept
 {
     assert(length >= 0);
     assert(step != 0);
@@ -169,41 +169,41 @@ public:
         return *this;
     }
 
-    [[nodiscard]] friend constexpr SliceIterator operator+(SliceIterator it,
-                                                           difference_type n) noexcept
+    [[nodiscard]] friend constexpr SliceIterator operator+(
+        SliceIterator it, difference_type n) noexcept
     {
         it += n;
         return it;
     }
 
-    [[nodiscard]] friend constexpr SliceIterator operator+(difference_type n,
-                                                           SliceIterator it) noexcept
+    [[nodiscard]] friend constexpr SliceIterator operator+(
+        difference_type n, SliceIterator it) noexcept
     {
         it += n;
         return it;
     }
 
-    [[nodiscard]] friend constexpr SliceIterator operator-(SliceIterator it,
-                                                           difference_type n) noexcept
+    [[nodiscard]] friend constexpr SliceIterator operator-(
+        SliceIterator it, difference_type n) noexcept
     {
         it -= n;
         return it;
     }
 
-    [[nodiscard]] friend constexpr difference_type operator-(const SliceIterator& a,
-                                                             const SliceIterator& b) noexcept
+    [[nodiscard]] friend constexpr difference_type operator-(
+        const SliceIterator& a, const SliceIterator& b) noexcept
     {
         return a.m_index - b.m_index;
     }
 
-    [[nodiscard]] friend constexpr bool operator==(const SliceIterator& a,
-                                                   const SliceIterator& b) noexcept
+    [[nodiscard]] friend constexpr bool operator==(
+        const SliceIterator& a, const SliceIterator& b) noexcept
     {
         return a.m_index == b.m_index;
     }
 
-    [[nodiscard]] friend constexpr std::strong_ordering operator<=>(const SliceIterator& a,
-                                                                    const SliceIterator& b) noexcept
+    [[nodiscard]] friend constexpr std::strong_ordering operator<=>(
+        const SliceIterator& a, const SliceIterator& b) noexcept
     {
         return a.m_index <=> b.m_index;
     }
@@ -251,7 +251,7 @@ private:
     Iterator m_first{};
     std::ptrdiff_t m_count = 0;
     std::ptrdiff_t m_step = 1;
-};
+}; // class SliceView
 
 template <SizedRandomAccessRange Range>
     requires std::is_lvalue_reference_v<Range> ||

@@ -95,9 +95,9 @@ void TestTransforms()
     EXPECT_TRUE((TransformPoint(transform, point) - expected).isZero(Tolerance<T>));
     EXPECT_TRUE(
         TransformDirection(transform, point).isApprox(V{T{-6}, T{2}, T{-12}}, Tolerance<T>));
-    EXPECT_TRUE(transform.isApprox(TranslationMatrix(translation) * ToRotationMatrix4(rotation) *
-                                       ScaleMatrix(scale),
-                                   Tolerance<T>));
+    EXPECT_TRUE(transform.isApprox(
+        TranslationMatrix(translation) * ToRotationMatrix4(rotation) * ScaleMatrix(scale),
+        Tolerance<T>));
     const M identity = M::Identity();
     EXPECT_TRUE(
         TranslationMatrix(translation).isApprox(Translate(identity, translation), Tolerance<T>));
@@ -131,8 +131,8 @@ void TestTransforms()
     const V zeroScale{T{0}, T{1}, T{1}};
     const M singular = ScaleMatrix(zeroScale);
     EXPECT_FALSE(TryInverse(singular));
-    EXPECT_EQ(TryNormalMatrix(singular).error(),
-              std::make_error_code(std::errc::argument_out_of_domain));
+    EXPECT_EQ(
+        TryNormalMatrix(singular).error(), std::make_error_code(std::errc::argument_out_of_domain));
     EXPECT_THROW((void)NormalMatrix(singular), std::system_error);
     EXPECT_TRUE(TransformPoint(singular, point).allFinite());
 }
@@ -167,8 +167,8 @@ void TestCamera(bool leftHanded = false)
         const M frustum = leftHanded ? FrustumLH(T{-2}, T{2}, T{-1}, T{1}, zNear, zFar, depth)
                                      : FrustumRH(T{-2}, T{2}, T{-1}, T{1}, zNear, zFar, depth);
         EXPECT_TRUE(perspective.isApprox(frustum, Tolerance<T>));
-        EXPECT_NEAR(ProjectToNdc(perspective, V{T{0}, T{0}, viewZ * zNear}).z(), nearDepth,
-                    Tolerance<T>);
+        EXPECT_NEAR(
+            ProjectToNdc(perspective, V{T{0}, T{0}, viewZ * zNear}).z(), nearDepth, Tolerance<T>);
         EXPECT_NEAR(ProjectToNdc(perspective, V{T{0}, T{0}, viewZ * zFar}).z(), T{1}, Tolerance<T>);
         EXPECT_TRUE(ProjectToNdc(perspective, V{T{2}, T{1}, viewZ * zNear})
                         .isApprox(V{T{1}, T{1}, nearDepth}, Tolerance<T>));
@@ -251,17 +251,19 @@ void TestLHConventions()
     reverseZ(2, 2) = T{-1};
     for (ClipDepth depth : {ClipDepth::ZeroToOne, ClipDepth::NegativeOneToOne})
     {
-        EXPECT_TRUE(PerspectiveLH(T{1}, T{2}, T{0.1}, T{100}, depth)
-                        .isApprox(PerspectiveRH(T{1}, T{2}, T{0.1}, T{100}, depth) * reverseZ,
-                                  Tolerance<T>));
         EXPECT_TRUE(
-            FrustumLH(T{-1}, T{3}, T{-2}, T{4}, T{1}, T{100}, depth)
-                .isApprox(FrustumRH(T{-1}, T{3}, T{-2}, T{4}, T{1}, T{100}, depth) * reverseZ,
-                          Tolerance<T>));
+            PerspectiveLH(T{1}, T{2}, T{0.1}, T{100}, depth)
+                .isApprox(
+                    PerspectiveRH(T{1}, T{2}, T{0.1}, T{100}, depth) * reverseZ, Tolerance<T>));
+        EXPECT_TRUE(FrustumLH(T{-1}, T{3}, T{-2}, T{4}, T{1}, T{100}, depth)
+                        .isApprox(
+                            FrustumRH(T{-1}, T{3}, T{-2}, T{4}, T{1}, T{100}, depth) * reverseZ,
+                            Tolerance<T>));
         EXPECT_TRUE(
             OrthographicLH(T{-1}, T{3}, T{-2}, T{4}, T{1}, T{100}, depth)
-                .isApprox(OrthographicRH(T{-1}, T{3}, T{-2}, T{4}, T{1}, T{100}, depth) * reverseZ,
-                          Tolerance<T>));
+                .isApprox(
+                    OrthographicRH(T{-1}, T{3}, T{-2}, T{4}, T{1}, T{100}, depth) * reverseZ,
+                    Tolerance<T>));
     }
 
     const T nan = std::numeric_limits<T>::quiet_NaN();
@@ -284,16 +286,16 @@ void TestLHConventions()
     EXPECT_THROW((void)PerspectiveLH(T{1}, T{1}, T{1}, T{10}, badDepth), std::system_error);
     EXPECT_THROW((void)FrustumLH(T{1}, T{-1}, T{-1}, T{1}, T{1}, T{10}, depth), std::system_error);
     EXPECT_THROW((void)FrustumLH(T{-1}, T{1}, T{-1}, T{1}, T{0}, T{10}, depth), std::system_error);
-    EXPECT_THROW((void)FrustumLH(T{-1}, T{1}, T{-1}, T{1}, T{1}, T{10}, badDepth),
-                 std::system_error);
-    EXPECT_THROW((void)OrthographicLH(T{-1}, T{1}, T{1}, T{1}, T{0}, T{10}, depth),
-                 std::system_error);
-    EXPECT_THROW((void)OrthographicLH(T{-1}, T{1}, T{-1}, T{1}, T{-1}, T{10}, depth),
-                 std::system_error);
-    EXPECT_THROW((void)OrthographicLH(T{-1}, T{1}, T{-1}, T{1}, T{0}, T{10}, badDepth),
-                 std::system_error);
-    EXPECT_THROW((void)OrthographicLH(nan, T{1}, T{-1}, T{1}, T{0}, T{10}, depth),
-                 std::system_error);
+    EXPECT_THROW(
+        (void)FrustumLH(T{-1}, T{1}, T{-1}, T{1}, T{1}, T{10}, badDepth), std::system_error);
+    EXPECT_THROW(
+        (void)OrthographicLH(T{-1}, T{1}, T{1}, T{1}, T{0}, T{10}, depth), std::system_error);
+    EXPECT_THROW(
+        (void)OrthographicLH(T{-1}, T{1}, T{-1}, T{1}, T{-1}, T{10}, depth), std::system_error);
+    EXPECT_THROW(
+        (void)OrthographicLH(T{-1}, T{1}, T{-1}, T{1}, T{0}, T{10}, badDepth), std::system_error);
+    EXPECT_THROW(
+        (void)OrthographicLH(nan, T{1}, T{-1}, T{1}, T{0}, T{10}, depth), std::system_error);
 }
 
 template <typename T>
@@ -349,32 +351,36 @@ void TestInvalidInputs()
     EXPECT_THROW((void)PerspectiveRH(T{1}, T{1}, T{1}, T{1}, depth), std::system_error);
     EXPECT_THROW((void)PerspectiveRH(T{1}, T{1}, T{1}, infinity, depth), std::system_error);
     EXPECT_THROW((void)PerspectiveRH(T{1}, T{1}, T{1}, T{10}, badDepth), std::system_error);
-    EXPECT_THROW((void)PerspectiveRH(std::nextafter(Pi<T>, T{0}), max, T{1}, T{10}, depth),
-                 std::system_error);
+    EXPECT_THROW(
+        (void)PerspectiveRH(std::nextafter(Pi<T>, T{0}), max, T{1}, T{10}, depth),
+        std::system_error);
     EXPECT_THROW((void)FrustumRH(T{1}, T{-1}, T{-1}, T{1}, T{1}, T{10}, depth), std::system_error);
-    EXPECT_THROW((void)OrthographicRH(T{-1}, T{1}, T{1}, T{1}, T{0}, T{10}, depth),
-                 std::system_error);
-    EXPECT_THROW((void)OrthographicRH(T{-1}, T{1}, T{-1}, T{1}, T{-1}, T{10}, depth),
-                 std::system_error);
+    EXPECT_THROW(
+        (void)OrthographicRH(T{-1}, T{1}, T{1}, T{1}, T{0}, T{10}, depth), std::system_error);
+    EXPECT_THROW(
+        (void)OrthographicRH(T{-1}, T{1}, T{-1}, T{1}, T{-1}, T{10}, depth), std::system_error);
 
     const M perspective = PerspectiveRH(T{1}, T{1}, T{1}, T{10}, depth);
     EXPECT_THROW((void)TransformPoint(perspective, up), std::system_error);
     EXPECT_FALSE(TryNormalMatrix(perspective));
     EXPECT_THROW((void)ProjectToNdc(perspective, zero), std::system_error);
-    EXPECT_EQ(TryProjectToNdc(perspective, zero).error(),
-              std::make_error_code(std::errc::argument_out_of_domain));
-    EXPECT_EQ(TryProjectToNdc(identity, nonfinite).error(),
-              std::make_error_code(std::errc::invalid_argument));
+    EXPECT_EQ(
+        TryProjectToNdc(perspective, zero).error(),
+        std::make_error_code(std::errc::argument_out_of_domain));
+    EXPECT_EQ(
+        TryProjectToNdc(identity, nonfinite).error(),
+        std::make_error_code(std::errc::invalid_argument));
     const M huge = identity * max;
-    EXPECT_EQ(TryProjectToNdc(huge, V{T{2}, T{0}, T{0}}).error(),
-              std::make_error_code(std::errc::result_out_of_range));
+    EXPECT_EQ(
+        TryProjectToNdc(huge, V{T{2}, T{0}, T{0}}).error(),
+        std::make_error_code(std::errc::result_out_of_range));
     const M zeroMatrix = M::Zero();
     EXPECT_FALSE(TryUnprojectFromNdc(zeroMatrix, zero));
     EXPECT_THROW((void)UnprojectFromNdc(zeroMatrix, zero), std::system_error);
     M nonfiniteMatrix = identity;
     nonfiniteMatrix(0, 0) = infinity;
-    EXPECT_EQ(TryInverse(nonfiniteMatrix).error(),
-              std::make_error_code(std::errc::invalid_argument));
+    EXPECT_EQ(
+        TryInverse(nonfiniteMatrix).error(), std::make_error_code(std::errc::invalid_argument));
 
     Viewport<T> viewport;
     viewport.width = T{0};
@@ -384,14 +390,14 @@ void TestInvalidInputs()
     viewport.maxDepth = viewport.minDepth;
     EXPECT_THROW((void)ProjectToViewport(identity, zero, viewport, depth), std::system_error);
     viewport.maxDepth = T{1};
-    EXPECT_THROW((void)UnprojectFromViewport(identity, zero, viewport, badDepth),
-                 std::system_error);
+    EXPECT_THROW(
+        (void)UnprojectFromViewport(identity, zero, viewport, badDepth), std::system_error);
     for (T height : {T{0}, -T{0}, nan, infinity, -infinity})
     {
         viewport.height = height;
         EXPECT_THROW((void)ProjectToViewport(identity, zero, viewport, depth), std::system_error);
-        EXPECT_THROW((void)UnprojectFromViewport(identity, zero, viewport, depth),
-                     std::system_error);
+        EXPECT_THROW(
+            (void)UnprojectFromViewport(identity, zero, viewport, depth), std::system_error);
     }
 }
 
@@ -475,8 +481,9 @@ void TestNumericalContracts()
 
     M illConditioned = identity;
     illConditioned(0, 0) = epsilon / T{8};
-    EXPECT_EQ(TryInverse(illConditioned).error(),
-              std::make_error_code(std::errc::argument_out_of_domain));
+    EXPECT_EQ(
+        TryInverse(illConditioned).error(),
+        std::make_error_code(std::errc::argument_out_of_domain));
     const Matrix3<T> hugeRotation = Matrix3<T>::Constant(std::numeric_limits<T>::max());
     EXPECT_THROW((void)QuaternionFromRotationMatrix(hugeRotation), std::system_error);
 
@@ -486,8 +493,9 @@ void TestNumericalContracts()
     const V tinyAxis{tiny, T{0}, T{0}};
     EXPECT_TRUE(ToRotationMatrix3(QuaternionFromAxisAngle(T{1}, tinyAxis))
                     .isApprox(ToRotationMatrix3(QuaternionFromAxisAngle(T{1}, x)), Tolerance<T>));
-    for (T magnitude : {T{0.00000000000000000001}, T{-0.00000000000000000001},
-                        T{100000000000000000000.0}, T{-100000000000000000000.0}})
+    for (T magnitude :
+         {T{0.00000000000000000001}, T{-0.00000000000000000001}, T{100000000000000000000.0},
+          T{-100000000000000000000.0}})
     {
         const M scaled = identity * magnitude;
         EXPECT_TRUE(ProjectToNdc(scaled, x).isApprox(x));

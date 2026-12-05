@@ -13,14 +13,15 @@ namespace rad
 {
 
 // Generic, table-driven CRC calculator.
-template <std::size_t Bits, Uint64 Polynomial, Uint64 InitialRemainder = 0,
-          bool ReflectInput = false, bool ReflectRemainder = false, Uint64 FinalXor = 0>
+template <
+    std::size_t Bits, Uint64 Polynomial, Uint64 InitialRemainder = 0, bool ReflectInput = false,
+    bool ReflectRemainder = false, Uint64 FinalXor = 0>
 class Crc
 {
     static_assert(Bits >= 1 && Bits <= 64, "Crc supports widths from 1 to 64 bits");
 
-    using Engine = boost::crc_optimal<Bits, Polynomial, InitialRemainder, FinalXor, ReflectInput,
-                                      ReflectRemainder>;
+    using Engine = boost::crc_optimal<
+        Bits, Polynomial, InitialRemainder, FinalXor, ReflectInput, ReflectRemainder>;
 
 public:
     using ValueType = std::conditional_t<(Bits <= 32), Uint32, Uint64>;

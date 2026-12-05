@@ -30,9 +30,10 @@ using rad::JsonValue;
 {
     auto schema = Parse(schemaText);
     schema.as_object()["$schema"] = "https://json-schema.org/draft/2020-12/schema";
-    return {std::move(name),
-            rad::JsonDocument::FromValue(std::move(schema)),
-            {{"valid", {}, 0}, {"invalid", {}, 1}}};
+    return {
+        std::move(name),
+        rad::JsonDocument::FromValue(std::move(schema)),
+        {{"valid", {}, 0}, {"invalid", {}, 1}}};
 }
 
 void AddPair(JsonSchemaBenchmarkCase& testCase, JsonValue valid, JsonValue invalid)
@@ -142,9 +143,11 @@ void AddPair(JsonSchemaBenchmarkCase& testCase, JsonValue valid, JsonValue inval
         auto& lines = valid.as_object().at("items").as_array();
         for (std::int64_t line = 0; line < 12; ++line)
         {
-            lines.emplace_back(JsonObject{{"sku", "SKU-" + std::to_string(10000 + line)},
-                                          {"quantity", line + 1},
-                                          {"price", 19.99 + static_cast<double>(index)}});
+            lines.emplace_back(
+                JsonObject{
+                    {"sku", "SKU-" + std::to_string(10000 + line)},
+                    {"quantity", line + 1},
+                    {"price", 19.99 + static_cast<double>(index)}});
         }
         if (index % 2 == 0)
         {
@@ -195,12 +198,14 @@ void AddPair(JsonSchemaBenchmarkCase& testCase, JsonValue valid, JsonValue inval
         samples.reserve(count);
         for (std::size_t index = 0; index < count; ++index)
         {
-            samples.emplace_back(JsonObject{{"timestamp", 1700000000 + index},
-                                            {"value", static_cast<double>(index % 100) * 0.25},
-                                            {"quality", index % 4 == 0 ? "estimated" : "good"}});
+            samples.emplace_back(
+                JsonObject{
+                    {"timestamp", 1700000000 + index},
+                    {"value", static_cast<double>(index % 100) * 0.25},
+                    {"quality", index % 4 == 0 ? "estimated" : "good"}});
         }
-        JsonValue valid = JsonObject{{"device", "device-" + std::to_string(device)},
-                                     {"samples", std::move(samples)}};
+        JsonValue valid = JsonObject{
+            {"device", "device-" + std::to_string(device)}, {"samples", std::move(samples)}};
         auto invalid = valid;
         auto& invalidSamples = invalid.as_object().at("samples").as_array();
         for (std::size_t index = count - 8; index < count; ++index)
@@ -319,8 +324,8 @@ void AddPair(JsonSchemaBenchmarkCase& testCase, JsonValue valid, JsonValue inval
     return testCase;
 }
 
-[[nodiscard]] JsonSchemaBenchmarkCase MakeMetricLabelBatch(std::string name,
-                                                           std::string_view coverageKeyword = {})
+[[nodiscard]] JsonSchemaBenchmarkCase MakeMetricLabelBatch(
+    std::string name, std::string_view coverageKeyword = {})
 {
     auto testCase = MakeCase(std::move(name), R"json({
         "type": "array",
@@ -343,10 +348,11 @@ void AddPair(JsonSchemaBenchmarkCase& testCase, JsonValue valid, JsonValue inval
 
     for (std::int64_t batch = 0; batch < 4; ++batch)
     {
-        const JsonValue labels = JsonObject{{"metric_latency", batch + 1},
-                                            {"metric_errors", 0},
-                                            {"metric_count", 42},
-                                            {"metric_ratio", 0.125}};
+        const JsonValue labels = JsonObject{
+            {"metric_latency", batch + 1},
+            {"metric_errors", 0},
+            {"metric_count", 42},
+            {"metric_ratio", 0.125}};
         JsonArray valid(256, labels);
         auto invalid = valid;
         invalid.back().as_object().at("metric_latency") = -1;
@@ -393,18 +399,17 @@ void AddPair(JsonSchemaBenchmarkCase& testCase, JsonValue valid, JsonValue inval
     return testCase;
 }
 
-[[nodiscard]] JsonSchemaBenchmarkCase MakeMultipleOf(std::string name, JsonValue divisor,
-                                                     bool nested, bool floatingInstances)
+[[nodiscard]] JsonSchemaBenchmarkCase MakeMultipleOf(
+    std::string name, JsonValue divisor, bool nested, bool floatingInstances)
 {
     constexpr std::string_view property = "monthly/accounting~balances";
     auto testCase = MakeCase(
-        std::move(name),
-        nested ? R"json({"properties": {"monthly/accounting~balances":
+        std::move(name), nested ? R"json({"properties": {"monthly/accounting~balances":
                      {"type": "array", "items": {"multipleOf": 1}}}})json"
-               : R"json({"type": "array", "items": {"multipleOf": 1}})json");
+                                : R"json({"type": "array", "items": {"multipleOf": 1}})json");
     auto schema = testCase.schema->Root();
-    auto& arraySchema = nested ? schema.as_object().at("properties").as_object().at(property)
-                               : schema;
+    auto& arraySchema =
+        nested ? schema.as_object().at("properties").as_object().at(property) : schema;
     arraySchema.as_object().at("items").as_object()["multipleOf"] = divisor;
     testCase.schema = rad::JsonDocument::FromValue(std::move(schema));
     testCase.corpora[1].name = "invalid_early";
@@ -419,9 +424,8 @@ void AddPair(JsonSchemaBenchmarkCase& testCase, JsonValue valid, JsonValue inval
             const auto value = batch * count + index;
             if (floatingInstances)
             {
-                const auto step = divisor.is_double()
-                                      ? divisor.as_double()
-                                      : static_cast<double>(divisor.as_int64());
+                const auto step = divisor.is_double() ? divisor.as_double()
+                                                      : static_cast<double>(divisor.as_int64());
                 values.emplace_back(
                     Parse(std::format("{:.2f}", static_cast<double>(value) * step)).as_double());
             }
@@ -434,7 +438,8 @@ void AddPair(JsonSchemaBenchmarkCase& testCase, JsonValue valid, JsonValue inval
         auto early = valid;
         auto late = valid;
         const JsonValue invalid = divisor.is_double() ? JsonValue(0.125)
-                                  : floatingInstances ? JsonValue(1.0) : JsonValue(1);
+                                  : floatingInstances ? JsonValue(1.0)
+                                                      : JsonValue(1);
         early.as_array().front() = invalid;
         late.as_array().back() = invalid;
         if (nested)
@@ -487,8 +492,7 @@ void AddPair(JsonSchemaBenchmarkCase& testCase, JsonValue valid, JsonValue inval
             const auto value = batch * count + index + 1;
             if (objects)
             {
-                ids.emplace_back(JsonObject{{"id", value},
-                                             {"values", JsonArray{value, 0.25}}});
+                ids.emplace_back(JsonObject{{"id", value}, {"values", JsonArray{value, 0.25}}});
             }
             else
             {
@@ -602,30 +606,42 @@ void AddPair(JsonSchemaBenchmarkCase& testCase, JsonValue valid, JsonValue inval
 
 std::vector<JsonSchemaBenchmarkCase> MakeJsonSchemaBenchmarkCases()
 {
-    return {MakeServiceConfig(), MakeOrder(),                  MakeTelemetry(32),
-            MakeTelemetry(1024), MakeTelemetry(1024, true),     MakeEventBatch(),
-            MakeRequiredProperties(), MakeMetricLabels(), MakeUniqueIds(32), MakeUniqueIds(1024),
-            MakeMetricLabelBatch("metric_label_batch"),
-            MakeMetricLabelBatch("metric_label_batch_unevaluated", "unevaluatedProperties"),
-            MakeMetricLabelBatch("metric_label_batch_additional", "additionalProperties"),
-            MakeTree(), MakeNonFinitePath(),
-            MakeLongPaths("child_path_long", std::string(64, 'x')),
-            MakeLongPaths("child_path_escaped", std::string(31, 'x') + "/~" + std::string(31, 'y')),
-            MakeReferenceTarget("reference_target_short_1024", "id"),
-            MakeReferenceTarget("reference_target_long_1024", std::string(128, 'x')),
-            MakeTypeValidation("type_single_1024", "integer"),
-            MakeTypeValidation("type_union_first_1024",
-                               JsonArray{"integer", "null", "boolean", "array", "string"}),
-            MakeTypeValidation("type_union_last_1024",
-                               JsonArray{"null", "boolean", "array", "string", "integer"}),
-            MakeMultipleOf("multiple_integer_1024", 3, false, false),
-            MakeMultipleOf("multiple_decimal_1024", 0.25, false, true),
-            MakeMultipleOf("multiple_nested_decimal_1024", 0.25, true, true),
-            MakeMultipleOf("multiple_integer_instances_1024", 0.25, false, false),
-            MakeMultipleOf("multiple_integer_divisor_1024", 3, false, true),
-            MakeMultipleOf("multiple_cents_1024", 0.01, false, true),
-            MakeManyDivisors(), MakeUniqueIds(31), MakeUniqueIds(33),
-            MakeUniqueIds(4096), MakeUniqueIds(1024, true)};
+    return {
+        MakeServiceConfig(),
+        MakeOrder(),
+        MakeTelemetry(32),
+        MakeTelemetry(1024),
+        MakeTelemetry(1024, true),
+        MakeEventBatch(),
+        MakeRequiredProperties(),
+        MakeMetricLabels(),
+        MakeUniqueIds(32),
+        MakeUniqueIds(1024),
+        MakeMetricLabelBatch("metric_label_batch"),
+        MakeMetricLabelBatch("metric_label_batch_unevaluated", "unevaluatedProperties"),
+        MakeMetricLabelBatch("metric_label_batch_additional", "additionalProperties"),
+        MakeTree(),
+        MakeNonFinitePath(),
+        MakeLongPaths("child_path_long", std::string(64, 'x')),
+        MakeLongPaths("child_path_escaped", std::string(31, 'x') + "/~" + std::string(31, 'y')),
+        MakeReferenceTarget("reference_target_short_1024", "id"),
+        MakeReferenceTarget("reference_target_long_1024", std::string(128, 'x')),
+        MakeTypeValidation("type_single_1024", "integer"),
+        MakeTypeValidation(
+            "type_union_first_1024", JsonArray{"integer", "null", "boolean", "array", "string"}),
+        MakeTypeValidation(
+            "type_union_last_1024", JsonArray{"null", "boolean", "array", "string", "integer"}),
+        MakeMultipleOf("multiple_integer_1024", 3, false, false),
+        MakeMultipleOf("multiple_decimal_1024", 0.25, false, true),
+        MakeMultipleOf("multiple_nested_decimal_1024", 0.25, true, true),
+        MakeMultipleOf("multiple_integer_instances_1024", 0.25, false, false),
+        MakeMultipleOf("multiple_integer_divisor_1024", 3, false, true),
+        MakeMultipleOf("multiple_cents_1024", 0.01, false, true),
+        MakeManyDivisors(),
+        MakeUniqueIds(31),
+        MakeUniqueIds(33),
+        MakeUniqueIds(4096),
+        MakeUniqueIds(1024, true)};
 }
 
 } // namespace benchmark

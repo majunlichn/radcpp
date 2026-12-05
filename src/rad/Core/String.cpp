@@ -71,8 +71,8 @@ bool IsDomainName(std::string_view value, bool allowLeadingDigit) noexcept
 
 } // namespace
 
-std::vector<std::string> StrSplit(std::string_view value, std::string_view delimiters,
-                                  bool skipEmpty)
+std::vector<std::string> StrSplit(
+    std::string_view value, std::string_view delimiters, bool skipEmpty)
 {
     const std::string input{value};
     const std::string delimiterChars{delimiters};
@@ -80,8 +80,8 @@ std::vector<std::string> StrSplit(std::string_view value, std::string_view delim
         skipEmpty ? boost::algorithm::token_compress_on : boost::algorithm::token_compress_off;
 
     std::vector<std::string> parts;
-    boost::algorithm::split(parts, input, boost::algorithm::is_any_of(delimiterChars),
-                            tokenCompression);
+    boost::algorithm::split(
+        parts, input, boost::algorithm::is_any_of(delimiterChars), tokenCompression);
     if (skipEmpty)
     {
         std::erase_if(parts, [](const std::string& part) { return part.empty(); });
@@ -90,8 +90,8 @@ std::vector<std::string> StrSplit(std::string_view value, std::string_view delim
     return parts;
 }
 
-std::string StrReplaceAll(std::string_view value, std::string_view search,
-                          std::string_view replacement)
+std::string StrReplaceAll(
+    std::string_view value, std::string_view search, std::string_view replacement)
 {
     std::string result{value};
     if (search.empty())

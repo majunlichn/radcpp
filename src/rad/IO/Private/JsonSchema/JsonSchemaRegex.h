@@ -60,8 +60,8 @@ public:
     JsonSchemaRegex& operator=(JsonSchemaRegex&&) noexcept;
     ~JsonSchemaRegex();
 
-    [[nodiscard]] static Result<JsonSchemaRegex, JsonSchemaRegexError>
-    Compile(std::string_view pattern);
+    [[nodiscard]] static Result<JsonSchemaRegex, JsonSchemaRegexError> Compile(
+        std::string_view pattern);
     [[nodiscard]] Result<bool, JsonSchemaRegexError> Matches(
         std::string_view value, MatchContext& context) const;
 

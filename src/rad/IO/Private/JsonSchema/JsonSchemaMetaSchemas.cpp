@@ -63,9 +63,10 @@ Result<bool, std::string> GetJsonSchemaVocabularySupport(
     constexpr std::array<std::string_view, 5> supported = {
         "core", "applicator", "validation", "meta-data", "content",
     };
-    return Success(std::find(supported.begin(), supported.end(), name) != supported.end() ||
-                   (dialect == JsonSchemaDialect::Draft2020_12 &&
-                    (name == "unevaluated" || name == "format-annotation")));
+    return Success(
+        std::find(supported.begin(), supported.end(), name) != supported.end() ||
+        (dialect == JsonSchemaDialect::Draft2020_12 &&
+         (name == "unevaluated" || name == "format-annotation")));
 }
 
 } // namespace rad::detail

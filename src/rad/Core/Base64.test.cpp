@@ -46,22 +46,22 @@ TEST(Base64, Decode)
 
     const auto binary = rad::DecodeBase64("AP8QgH8=");
     ASSERT_TRUE(binary);
-    EXPECT_EQ(*binary,
-              (std::vector{
-                  std::byte{0x00},
-                  std::byte{0xFF},
-                  std::byte{0x10},
-                  std::byte{0x80},
-                  std::byte{0x7F},
-              }));
+    EXPECT_EQ(
+        *binary, (std::vector{
+                     std::byte{0x00},
+                     std::byte{0xFF},
+                     std::byte{0x10},
+                     std::byte{0x80},
+                     std::byte{0x7F},
+                 }));
 }
 
 TEST(Base64, DecodeRejectsInvalidInput)
 {
     constexpr std::array invalid = {
-        std::string_view{"A"},        std::string_view{"AAA"},      std::string_view{"===="},
-        std::string_view{"AA=A"},     std::string_view{"AA==AAAA"}, std::string_view{"AAA==="},
-        std::string_view{"AA!?"},     std::string_view{"Zm 8="},    std::string_view{"Zh=="},
+        std::string_view{"A"},    std::string_view{"AAA"},      std::string_view{"===="},
+        std::string_view{"AA=A"}, std::string_view{"AA==AAAA"}, std::string_view{"AAA==="},
+        std::string_view{"AA!?"}, std::string_view{"Zm 8="},    std::string_view{"Zh=="},
         std::string_view{"Zm9="},
     };
 

@@ -45,7 +45,7 @@ public:
     JsonValueRef(const JsonValue&&) = delete;
 
     template <typename Other>
-        requires(std::is_const_v<Value> && std::is_same_v<Other, JsonValue>)
+        requires (std::is_const_v<Value> && std::is_same_v<Other, JsonValue>)
     JsonValueRef(const JsonValueRef<Other>& other) noexcept :
         m_value(&other.Get())
     {
@@ -113,8 +113,8 @@ public:
     [[nodiscard]] Result<const JsonValue*, JsonErrorCode> Find(std::string_view pointer) const;
     // Inserts or replaces a value, optionally creating parents under the supplied limits.
     // On failure, already-created parents may remain (Boost.JSON's basic guarantee).
-    [[nodiscard]] Result<JsonValue*, JsonErrorCode> Set(std::string_view pointer, JsonValue value,
-                                                        const JsonSetPointerOptions& options = {});
+    [[nodiscard]] Result<JsonValue*, JsonErrorCode> Set(
+        std::string_view pointer, JsonValue value, const JsonSetPointerOptions& options = {});
 
 private:
     explicit JsonDocument(JsonValue root);
@@ -124,8 +124,8 @@ private:
 }; // class JsonDocument
 
 [[nodiscard]] Result<JsonValue, JsonErrorCode> ParseJson(std::string_view text);
-[[nodiscard]] Result<JsonValue, JsonErrorCode> ParseJson(std::string_view text,
-                                                         const JsonParseOptions& options);
+[[nodiscard]] Result<JsonValue, JsonErrorCode> ParseJson(
+    std::string_view text, const JsonParseOptions& options);
 
 [[nodiscard]] std::string PrettyJson(const JsonValue& value, std::string_view indent = "  ");
 

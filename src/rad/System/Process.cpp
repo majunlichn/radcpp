@@ -9,8 +9,8 @@
 namespace rad
 {
 
-std::string Process::ExecuteAndCaptureOutput(const std::string& executable,
-                                             const std::vector<std::string>& args)
+std::string Process::ExecuteAndCaptureOutput(
+    const std::string& executable, const std::vector<std::string>& args)
 {
     boost::asio::io_context context;
     auto executablePath = boost::process::v2::environment::find_executable(executable);

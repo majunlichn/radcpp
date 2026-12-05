@@ -53,13 +53,14 @@ std::string RangeToString(R&& range, std::string_view sep = ", ")
     return str;
 }
 
-void TestSlice(const auto& vec, std::ptrdiff_t start, std::ptrdiff_t stop, std::ptrdiff_t step,
-               std::initializer_list<int> expected)
+void TestSlice(
+    const auto& vec, std::ptrdiff_t start, std::ptrdiff_t stop, std::ptrdiff_t step,
+    std::initializer_list<int> expected)
 {
     const auto sliced = rad::Slice(vec, start, stop, step);
     EXPECT_TRUE(std::ranges::equal(sliced, expected))
-        << std::format("vec={{{}}}; start={}; stop={}; step={};\n", RangeToString(vec), start, stop,
-                       step)
+        << std::format(
+               "vec={{{}}}; start={}; stop={}; step={};\n", RangeToString(vec), start, stop, step)
         << std::format("sliced={{{}}};\n", RangeToString(sliced))
         << std::format("expected={{{}}};\n", RangeToString(expected));
 }

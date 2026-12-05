@@ -27,10 +27,10 @@ struct tm* UniversalTime(const time_t* timer, struct tm* buffer)
 std::string FormatTime(const struct tm& time, long long milliseconds, std::string_view suffix)
 {
     char buffer[32];
-    const int length =
-        std::snprintf(buffer, sizeof(buffer), "%04d-%02d-%02dT%02d:%02d:%02d.%03lld%.*s",
-                      time.tm_year + 1900, time.tm_mon + 1, time.tm_mday, time.tm_hour, time.tm_min,
-                      time.tm_sec, milliseconds, static_cast<int>(suffix.size()), suffix.data());
+    const int length = std::snprintf(
+        buffer, sizeof(buffer), "%04d-%02d-%02dT%02d:%02d:%02d.%03lld%.*s", time.tm_year + 1900,
+        time.tm_mon + 1, time.tm_mday, time.tm_hour, time.tm_min, time.tm_sec, milliseconds,
+        static_cast<int>(suffix.size()), suffix.data());
     if (length < 0 || static_cast<std::size_t>(length) >= sizeof(buffer))
     {
         return {};

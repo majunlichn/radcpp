@@ -43,9 +43,9 @@ struct Token
         case TokenKind::Any:
             return true;
         case TokenKind::Bracket:
-            return std::ranges::any_of(ranges, [value](const auto& range)
-                                       { return range.first <= value && value <= range.second; }) !=
-                   negated;
+            return std::ranges::any_of(
+                       ranges, [value](const auto& range)
+                       { return range.first <= value && value <= range.second; }) != negated;
         case TokenKind::Star:
             return false; // Handled by the segment matcher.
         }
@@ -267,8 +267,8 @@ template <typename Char>
     return !pattern.empty();
 }
 
-void AddState(const std::vector<Segment>& pattern, std::vector<std::size_t>& states,
-              std::size_t position)
+void AddState(
+    const std::vector<Segment>& pattern, std::vector<std::size_t>& states, std::size_t position)
 {
     // Transitions arrive in order. A globstar can also be skipped without consuming a name.
     if (states.empty() || states.back() < position)
@@ -316,8 +316,8 @@ struct Match
 
 } // namespace
 
-Result<std::vector<FilePath>> PathGlob(const FilePath& root, std::string_view pattern,
-                                       const PathGlobOptions& options)
+Result<std::vector<FilePath>> PathGlob(
+    const FilePath& root, std::string_view pattern, const PathGlobOptions& options)
 {
     if (root.empty() || root.native().find(FilePath::value_type{}) != FilePath::string_type::npos ||
         pattern.empty() || pattern.find('\0') != std::string_view::npos)

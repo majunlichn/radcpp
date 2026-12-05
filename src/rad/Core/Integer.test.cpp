@@ -52,10 +52,11 @@ TEST(Integer, BitRanges)
     EXPECT_EQ(rad::SignExtend<std::uint8_t>(0b1111, 4), -1);
     EXPECT_EQ(rad::SignExtend<std::uint8_t>(0b11110111, 4), 7);
     EXPECT_EQ(rad::SignExtend<std::uint8_t>(0b10000000, 8), -128);
-    EXPECT_EQ(rad::SignExtend<std::uint32_t>(0x80000000u, 32),
-              std::numeric_limits<std::int32_t>::min());
-    EXPECT_EQ(rad::SignExtend<std::uint64_t>(0x8000000000000000ull, 64),
-              std::numeric_limits<std::int64_t>::min());
+    EXPECT_EQ(
+        rad::SignExtend<std::uint32_t>(0x80000000u, 32), std::numeric_limits<std::int32_t>::min());
+    EXPECT_EQ(
+        rad::SignExtend<std::uint64_t>(0x8000000000000000ull, 64),
+        std::numeric_limits<std::int64_t>::min());
 
     EXPECT_EQ(rad::ExtractBits(0b110110u, 1, 3), 0b011u);
     EXPECT_EQ(rad::ExtractBits(0b110110u, 0, 0), 0u);
@@ -132,28 +133,33 @@ TEST(Integer, RoundingAndAlignment)
 
 TEST(Integer, FallbackMatchesPrimaryOperations)
 {
-    EXPECT_EQ(rad::fallback::BitScanReverse(std::uint8_t{0x80}),
-              rad::BitScanReverse(std::uint8_t{0x80}));
+    EXPECT_EQ(
+        rad::fallback::BitScanReverse(std::uint8_t{0x80}), rad::BitScanReverse(std::uint8_t{0x80}));
     EXPECT_EQ(rad::fallback::BitScanReverse(0x80000000u), rad::BitScanReverse(0x80000000u));
-    EXPECT_EQ(rad::fallback::BitScanReverse(0x8000000000000000ull),
-              rad::BitScanReverse(0x8000000000000000ull));
+    EXPECT_EQ(
+        rad::fallback::BitScanReverse(0x8000000000000000ull),
+        rad::BitScanReverse(0x8000000000000000ull));
 
-    EXPECT_EQ(rad::fallback::CountSetBits(std::uint8_t{0b10110100}),
-              rad::CountSetBits(std::uint8_t{0b10110100}));
+    EXPECT_EQ(
+        rad::fallback::CountSetBits(std::uint8_t{0b10110100}),
+        rad::CountSetBits(std::uint8_t{0b10110100}));
     EXPECT_EQ(rad::fallback::CountSetBits(0xF0F0F00Fu), rad::CountSetBits(0xF0F0F00Fu));
-    EXPECT_EQ(rad::fallback::CountSetBits(0xF0F0F0F00F0F0F0Full),
-              rad::CountSetBits(0xF0F0F0F00F0F0F0Full));
+    EXPECT_EQ(
+        rad::fallback::CountSetBits(0xF0F0F0F00F0F0F0Full),
+        rad::CountSetBits(0xF0F0F0F00F0F0F0Full));
 
-    EXPECT_EQ(rad::fallback::ReverseBits(std::uint8_t{0b00010010}),
-              rad::ReverseBits(std::uint8_t{0b00010010}));
+    EXPECT_EQ(
+        rad::fallback::ReverseBits(std::uint8_t{0b00010010}),
+        rad::ReverseBits(std::uint8_t{0b00010010}));
     EXPECT_EQ(rad::fallback::ReverseBits(0x12345678u), 0x1E6A2C48u);
     EXPECT_EQ(rad::fallback::ReverseBits(0x123456789ABCDEF0ull), 0x0F7B3D591E6A2C48ull);
 
     EXPECT_EQ(rad::fallback::RoundUpToNextPowerOfTwo(0u), rad::RoundUpToNextPowerOfTwo(0u));
     EXPECT_EQ(rad::fallback::RoundUpToNextPowerOfTwo(16u), rad::RoundUpToNextPowerOfTwo(16u));
     EXPECT_EQ(rad::fallback::RoundUpToPowerOfTwo(17u), rad::RoundUpToPowerOfTwo(17u));
-    EXPECT_EQ(rad::fallback::RoundUpToPowerOfTwo<std::uint8_t>(128),
-              rad::RoundUpToPowerOfTwo<std::uint8_t>(128));
+    EXPECT_EQ(
+        rad::fallback::RoundUpToPowerOfTwo<std::uint8_t>(128),
+        rad::RoundUpToPowerOfTwo<std::uint8_t>(128));
     EXPECT_EQ(rad::fallback::RoundDownToPowerOfTwo(0u), rad::RoundDownToPowerOfTwo(0u));
     EXPECT_EQ(rad::fallback::RoundDownToPowerOfTwo(17u), rad::RoundDownToPowerOfTwo(17u));
 }

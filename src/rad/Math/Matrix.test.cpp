@@ -18,11 +18,9 @@ TEST(Matrix, FixedSizeOperations)
 
     {
         Matrix2d lhs;
-        lhs << 1.0, 2.0,
-               5.0, 6.0;
+        lhs << 1.0, 2.0, 5.0, 6.0;
         Matrix2d rhs;
-        rhs << 3.0, 4.0,
-               7.0, 8.0;
+        rhs << 3.0, 4.0, 7.0, 8.0;
         EXPECT_TRUE(HadamardProduct(lhs, rhs).isApprox(lhs.cwiseProduct(rhs)));
     }
 
@@ -34,23 +32,20 @@ TEST(Matrix, FixedSizeOperations)
 
     {
         Matrix2x3d matrix;
-        matrix << 1.0, 2.0, 3.0,
-                  4.0, 5.0, 6.0;
+        matrix << 1.0, 2.0, 3.0, 4.0, 5.0, 6.0;
         EXPECT_TRUE(Transpose(matrix).isApprox(matrix.transpose()));
     }
 
     {
         Matrix2d matrix;
-        matrix << 4.0, 7.0,
-                  2.0, 6.0;
+        matrix << 4.0, 7.0, 2.0, 6.0;
         EXPECT_DOUBLE_EQ(Determinant(matrix), matrix.determinant());
         EXPECT_DOUBLE_EQ(Determinant(Matrix3d::Identity()), Matrix3d::Identity().determinant());
     }
 
     {
         Matrix2d matrix;
-        matrix << 4.0, 7.0,
-                  2.0, 6.0;
+        matrix << 4.0, 7.0, 2.0, 6.0;
         EXPECT_TRUE(Inverse(matrix).isApprox(matrix.inverse()));
     }
 }
@@ -118,9 +113,8 @@ TEST(Matrix, AffineTransforms)
         EXPECT_NEAR(rotation3x3.determinant(), 1.0, 1e-12);
 
         Matrix3d reference;
-        reference << -1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0,
-                     2.0 / 3.0, -1.0 / 3.0, 2.0 / 3.0,
-                     2.0 / 3.0, 2.0 / 3.0, -1.0 / 3.0;
+        reference << -1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0, -1.0 / 3.0, 2.0 / 3.0, 2.0 / 3.0,
+            2.0 / 3.0, -1.0 / 3.0;
         EXPECT_TRUE(rotation3x3.isApprox(reference));
     }
 
@@ -131,9 +125,7 @@ TEST(Matrix, AffineTransforms)
         const Vector4d inPlanePoint = inPlane3d * xPoint;
 
         Matrix3d reference2d;
-        reference2d << 0.0, -1.0, 0.0,
-                       1.0,  0.0, 0.0,
-                       0.0,  0.0, 1.0;
+        reference2d << 0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0;
         const Matrix3d quarterTurn2d = Rotate(identity2d, HalfPi<double>);
         const Vector3d rotated2dPoint = quarterTurn2d * Vector3d{1.0, 0.0, 1.0};
 
@@ -205,5 +197,4 @@ TEST(Matrix, AffineTransforms)
         EXPECT_NEAR(modelView.col(0).head(3).norm(), 0.5, 1e-12);
         EXPECT_TRUE(modelView.col(3).isApprox(Vector4d{0.0, 0.0, translate, 1.0}));
     }
-
 }

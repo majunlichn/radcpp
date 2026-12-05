@@ -61,8 +61,9 @@ namespace
 {
     if (value.is_int64() || value.is_uint64())
     {
-        const rad::JsonValue converted(value.is_int64() ? static_cast<double>(value.as_int64())
-                                                       : static_cast<double>(value.as_uint64()));
+        const rad::JsonValue converted(
+            value.is_int64() ? static_cast<double>(value.as_int64())
+                             : static_cast<double>(value.as_uint64()));
         return rad::detail::JsonSchemaEqual(value, converted) ? converted : value;
     }
     if (value.is_array())
@@ -109,8 +110,8 @@ void ClearNestedValue(rad::JsonValue& value)
     while ((value.is_array() && !value.as_array().empty()) ||
            (value.is_object() && !value.as_object().empty()))
     {
-        auto child = std::move(value.is_array() ? value.as_array()[0]
-                                               : value.as_object().at("child"));
+        auto child =
+            std::move(value.is_array() ? value.as_array()[0] : value.as_object().at("child"));
         value = std::move(child);
     }
 }
@@ -124,8 +125,8 @@ struct DeepJsonValues
     {
         for (std::size_t index = 0; index < depth; ++index)
         {
-            const auto wrap = [index, siblings](rad::JsonValue value, bool reversed)
-                -> rad::JsonValue
+            const auto wrap = [index,
+                               siblings](rad::JsonValue value, bool reversed) -> rad::JsonValue
             {
                 if (index % 2 == 0)
                 {
@@ -206,9 +207,10 @@ TEST(JsonSchemaInternalValues, EquivalentRepresentations)
         {std::uint64_t{9223372036854775808ULL}, true},
         {rad::JsonObject{
              {"small", 1},
-             {"large", rad::JsonArray{std::numeric_limits<std::int64_t>::max(),
-                                      std::numeric_limits<std::uint64_t>::max(),
-                                      std::uint64_t{9007199254740993ULL}}}},
+             {"large",
+              rad::JsonArray{
+                  std::numeric_limits<std::int64_t>::max(),
+                  std::numeric_limits<std::uint64_t>::max(), std::uint64_t{9007199254740993ULL}}}},
          false},
     };
     rad::detail::JsonSchemaValueHasher hash;
@@ -243,8 +245,7 @@ TEST(JsonSchemaInternalValues, HashNumbers)
         {std::numeric_limits<std::int64_t>::min(), -9223372036854775808.0, true},
         {std::numeric_limits<std::int64_t>::max(), 9223372036854775808.0, false},
         {std::numeric_limits<std::uint64_t>::max(), 18446744073709551616.0, false},
-        {std::uint64_t{18446744073709549568ULL},
-         std::nextafter(18446744073709551616.0, 0.0), true},
+        {std::uint64_t{18446744073709549568ULL}, std::nextafter(18446744073709551616.0, 0.0), true},
         {std::uint64_t{9007199254740993ULL}, 9007199254740992.0, false},
         {-1.0, std::int64_t{-1}, true},
         {-1.5, std::int64_t{-1}, false},
@@ -252,17 +253,16 @@ TEST(JsonSchemaInternalValues, HashNumbers)
         {std::numeric_limits<double>::max(), std::numeric_limits<double>::max(), true},
         {std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity(), true},
         {-std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity(), false},
-        {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(),
-         false},
+        {std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::quiet_NaN(), false},
     };
     rad::detail::JsonSchemaValueHasher hash;
     for (const auto& testCase : cases)
     {
         EXPECT_EQ(rad::detail::JsonSchemaEqual(testCase.left, testCase.right), testCase.equal);
-        EXPECT_EQ(rad::detail::JsonSchemaEqualRecursive(testCase.left, testCase.right),
-                  testCase.equal);
-        EXPECT_EQ(rad::detail::JsonSchemaEqualIterative(testCase.left, testCase.right),
-                  testCase.equal);
+        EXPECT_EQ(
+            rad::detail::JsonSchemaEqualRecursive(testCase.left, testCase.right), testCase.equal);
+        EXPECT_EQ(
+            rad::detail::JsonSchemaEqualIterative(testCase.left, testCase.right), testCase.equal);
         if (testCase.equal)
         {
             EXPECT_EQ(hash(testCase.left), hash(testCase.right));
@@ -285,8 +285,8 @@ TEST(JsonSchemaInternalValues, HashNumericRepresentations)
         {
             EXPECT_EQ(hash(left), hash(right));
         }
-        EXPECT_EQ(rad::detail::FindDuplicateIndexHashed(rad::JsonArray{left, right}).has_value(),
-                  equal);
+        EXPECT_EQ(
+            rad::detail::FindDuplicateIndexHashed(rad::JsonArray{left, right}).has_value(), equal);
     };
     for (std::size_t iteration = 0; iteration < 4096; ++iteration)
     {
@@ -317,11 +317,13 @@ TEST(JsonSchemaInternalValues, HashStructures)
         {"a", rad::JsonArray{1, rad::JsonObject{{"x", true}, {"y", nullptr}}}},
         {std::string("b\0c", 3), "value"}};
     EXPECT_EQ(hash(original), hash(EquivalentValue(original)));
-    EXPECT_FALSE(rad::detail::FindDuplicateIndexHashed(
-        rad::JsonArray{rad::JsonArray{1, 2}, rad::JsonArray{2, 1}}));
-    EXPECT_FALSE(rad::detail::FindDuplicateIndexHashed(
-        rad::JsonArray{rad::JsonObject{{"a", 1}, {"b", 2}},
-                       rad::JsonObject{{"a", 2}, {"b", 1}}}));
+    EXPECT_FALSE(
+        rad::detail::FindDuplicateIndexHashed(
+            rad::JsonArray{rad::JsonArray{1, 2}, rad::JsonArray{2, 1}}));
+    EXPECT_FALSE(
+        rad::detail::FindDuplicateIndexHashed(
+            rad::JsonArray{
+                rad::JsonObject{{"a", 1}, {"b", 2}}, rad::JsonObject{{"a", 2}, {"b", 1}}}));
 }
 
 TEST(JsonSchemaInternalValues, EqualityImplementations)
@@ -352,9 +354,9 @@ TEST(JsonSchemaInternalValues, EqualityImplementations)
     };
     for (const auto& testCase : cases)
     {
-        for (const auto equal : {rad::detail::JsonSchemaEqualRecursive,
-                                 rad::detail::JsonSchemaEqualIterative,
-                                 rad::detail::JsonSchemaEqual})
+        for (const auto equal :
+             {rad::detail::JsonSchemaEqualRecursive, rad::detail::JsonSchemaEqualIterative,
+              rad::detail::JsonSchemaEqual})
         {
             EXPECT_EQ(equal(testCase.left, testCase.right), testCase.equal);
             EXPECT_EQ(equal(testCase.right, testCase.left), testCase.equal);
@@ -402,16 +404,13 @@ TEST(JsonSchemaInternalValues, EqualityScalarSiblings)
         {R"json([0, [1]])json", R"json([0, [1.0]])json", true},
         {R"json([0, [1]])json", R"json([0, [2]])json", false},
         {R"json([0, [1]])json", R"json([0, [1, 2]])json", false},
-        {R"json({"a": 0, "b": {"x": 1}})json",
-         R"json({"b": {"x": 1, "y": 2}, "a": 0})json", false},
+        {R"json({"a": 0, "b": {"x": 1}})json", R"json({"b": {"x": 1, "y": 2}, "a": 0})json", false},
         {R"json({"a": 0, "b": [1, {}, 2], "c": false, "d": {"x": 3}, "e": "tail"})json",
          R"json({"e": "tail", "d": {"x": 3.0}, "c": false, "b": [1.0, {}, 2.0], "a": 0})json",
          true},
         {R"json({"a": 0, "b": [1, {}, 2], "c": false, "d": {"x": 3}, "e": "tail"})json",
-         R"json({"e": "other", "d": {"x": 3}, "c": false, "b": [1, {}, 2], "a": 0})json",
-         false},
-        {R"json({"a": [], "b": 1, "c": {}})json", R"json({"c": {}, "b": 1.0, "a": []})json",
-         true},
+         R"json({"e": "other", "d": {"x": 3}, "c": false, "b": [1, {}, 2], "a": 0})json", false},
+        {R"json({"a": [], "b": 1, "c": {}})json", R"json({"c": {}, "b": 1.0, "a": []})json", true},
         {R"json({"a": [], "b": 1, "c": {"x": 2}})json",
          R"json({"c": {"y": 2}, "b": 1, "a": []})json", false},
         {R"json({"a": [], "b": 1, "c": 2})json", R"json({"a": [], "b": {}, "c": 2})json", false},
@@ -424,9 +423,9 @@ TEST(JsonSchemaInternalValues, EqualityScalarSiblings)
         const auto right = rad::ParseJson(testCase.right);
         ASSERT_TRUE(left);
         ASSERT_TRUE(right);
-        for (const auto equal : {rad::detail::JsonSchemaEqualRecursive,
-                                 rad::detail::JsonSchemaEqualIterative,
-                                 rad::detail::JsonSchemaEqual})
+        for (const auto equal :
+             {rad::detail::JsonSchemaEqualRecursive, rad::detail::JsonSchemaEqualIterative,
+              rad::detail::JsonSchemaEqual})
         {
             EXPECT_EQ(equal(left.value(), right.value()), testCase.equal);
             EXPECT_EQ(equal(right.value(), left.value()), testCase.equal);
@@ -468,9 +467,9 @@ TEST(JsonSchemaInternalValues, EqualityDepth)
 
 TEST(JsonSchemaInternalValues, DeepDuplicateValues)
 {
-    const auto compiled =
-        rad::JsonSchema::Compile(MakeJsonDocument(rad::JsonObject{{"uniqueItems", true}}),
-                                 {.dialect = rad::JsonSchemaDialect::Draft2020_12});
+    const auto compiled = rad::JsonSchema::Compile(
+        MakeJsonDocument(rad::JsonObject{{"uniqueItems", true}}),
+        {.dialect = rad::JsonSchemaDialect::Draft2020_12});
     ASSERT_TRUE(compiled);
     for (const std::size_t depth : {64U, 2048U})
     {
@@ -542,8 +541,8 @@ TEST(JsonSchemaInternalValues, HashDepth)
     {
         while (value.is_array() || value.is_object())
         {
-            auto child = std::move(value.is_array() ? value.as_array()[0]
-                                                   : value.as_object().begin()->value());
+            auto child = std::move(
+                value.is_array() ? value.as_array()[0] : value.as_object().begin()->value());
             value = std::move(child);
         }
     };
@@ -568,8 +567,13 @@ TEST(JsonSchemaInternalValues, DuplicateHashCollisions)
     EXPECT_EQ(*duplicate, values.size() - 1);
     ExpectDuplicateIndex(values, duplicate);
 
-    values = {std::numeric_limits<double>::quiet_NaN(),
-              std::numeric_limits<double>::quiet_NaN(), nullptr, false, 0, "0"};
+    values = {
+        std::numeric_limits<double>::quiet_NaN(),
+        std::numeric_limits<double>::quiet_NaN(),
+        nullptr,
+        false,
+        0,
+        "0"};
     EXPECT_FALSE(rad::detail::FindDuplicateIndexHashed(values, collision));
     values.push_back(0.0);
     ExpectDuplicateIndex(values, rad::detail::FindDuplicateIndexHashed(values, collision));
@@ -582,9 +586,9 @@ TEST(JsonSchemaInternalValues, DuplicateHashEarlyExit)
     for (const auto size : {threshold, threshold + 1, threshold * 2 + 1, std::size_t{65536}})
     {
         SCOPED_TRACE(size);
-        for (const auto repeated : {std::size_t{1}, std::size_t{2}, std::size_t{7},
-                                    std::size_t{15}, threshold - 1, threshold, threshold + 1,
-                                    threshold * 2})
+        for (const auto repeated :
+             {std::size_t{1}, std::size_t{2}, std::size_t{7}, std::size_t{15}, threshold - 1,
+              threshold, threshold + 1, threshold * 2})
         {
             if (repeated >= size)
             {
@@ -659,8 +663,9 @@ TEST(JsonSchemaInternalValues, DuplicateAlgorithms)
 {
     std::mt19937 random(0xD0911CA7);
     constexpr auto threshold = rad::detail::JsonSchemaDuplicateHashThreshold;
-    for (const auto size : {std::size_t{0}, std::size_t{1}, threshold - 1, threshold,
-                            threshold + 1, std::size_t{257}})
+    for (const auto size :
+         {std::size_t{0}, std::size_t{1}, threshold - 1, threshold, threshold + 1,
+          std::size_t{257}})
     {
         SCOPED_TRACE(size);
         for (std::size_t iteration = 0; iteration < 12; ++iteration)

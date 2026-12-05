@@ -50,8 +50,7 @@ struct JsonSchemaCompileError
     std::string message;
 };
 
-[[nodiscard]] inline std::exception_ptr
-make_exception_ptr(const JsonSchemaCompileError& error)
+[[nodiscard]] inline std::exception_ptr make_exception_ptr(const JsonSchemaCompileError& error)
 {
     return std::make_exception_ptr(error);
 }
@@ -208,7 +207,8 @@ struct JsonSchemaCompileOptions
 //   vocabulary declarations and supported keyword definitions but does not automatically validate
 //   against the meta-schema. Instance validation uses the compiled vocabulary profile.
 // - Draft 7 preserves its standard meta-schema's non-empty, unique enum requirement.
-//   Draft 2019-09 and 2020-12 allow empty enums and repeated values; empty enums reject all instances.
+//   Draft 2019-09 and 2020-12 allow empty enums and repeated values; empty enums reject all
+//   instances.
 //
 // Numeric semantics:
 // - Instances must contain only finite numbers, including in unconstrained objects and arrays.
@@ -254,13 +254,12 @@ public:
     // Returns the root's resolved standard draft. Custom dialects with different
     // vocabularies can share the same draft; this does not identify the full dialect.
     [[nodiscard]] JsonSchemaDialect Dialect() const noexcept;
-    [[nodiscard]] JsonSchemaValidationResult
-    Validate(const JsonValue& instance,
-             const JsonSchemaValidationOptions& options = {}) const;
+    [[nodiscard]] JsonSchemaValidationResult Validate(
+        const JsonValue& instance, const JsonSchemaValidationOptions& options = {}) const;
 
 private:
-    JsonSchema(JsonSchemaDialect dialect,
-               std::shared_ptr<const detail::JsonSchemaReferences> references);
+    JsonSchema(
+        JsonSchemaDialect dialect, std::shared_ptr<const detail::JsonSchemaReferences> references);
 
     JsonSchemaDialect m_dialect;
     std::shared_ptr<const detail::JsonSchemaReferences> m_references;

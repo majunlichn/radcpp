@@ -186,8 +186,8 @@ struct JsonSchemaKeywordName
 [[nodiscard]] std::span<const JsonSchemaKeyword> JsonSchemaChildKeywords();
 
 template <typename Visitor>
-void ForEachJsonSchemaChild(const JsonValue& value, std::string_view path,
-                            JsonSchemaChildShape shape, Visitor visitor)
+void ForEachJsonSchemaChild(
+    const JsonValue& value, std::string_view path, JsonSchemaChildShape shape, Visitor visitor)
 {
     if (shape == JsonSchemaChildShape::SchemaOrArray)
     {
@@ -205,8 +205,9 @@ void ForEachJsonSchemaChild(const JsonValue& value, std::string_view path,
             visitor(array[index], ChildPath(path, std::to_string(index)), true);
         }
     }
-    else if ((shape == JsonSchemaChildShape::Map || shape == JsonSchemaChildShape::Dependencies) &&
-             value.is_object())
+    else if (
+        (shape == JsonSchemaChildShape::Map || shape == JsonSchemaChildShape::Dependencies) &&
+        value.is_object())
     {
         for (const auto& member : value.as_object())
         {

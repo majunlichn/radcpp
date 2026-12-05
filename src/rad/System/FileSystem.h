@@ -33,8 +33,8 @@ using FilePermissions = std::filesystem::perms;
 // If the entry is already absent, returns no_such_file_or_directory.
 [[nodiscard]] Result<void> Remove(const FilePath& path) noexcept;
 // Copies a regular file, following symlinks. Does not overwrite by default.
-[[nodiscard]] Result<void> Copy(const FilePath& source, const FilePath& destination,
-                                bool overwrite = false) noexcept;
+[[nodiscard]] Result<void> Copy(
+    const FilePath& source, const FilePath& destination, bool overwrite = false) noexcept;
 // Renames using std::filesystem::rename semantics, without a cross-filesystem copy fallback.
 [[nodiscard]] Result<void> Rename(const FilePath& source, const FilePath& destination) noexcept;
 
@@ -61,7 +61,7 @@ struct PathGlobOptions
 // success with an empty vector. Invalid arguments or syntax return invalid_argument; malformed
 // Unicode in the pattern or scanned names returns illegal_byte_sequence. I/O errors propagate
 // without partial results.
-[[nodiscard]] Result<std::vector<FilePath>> PathGlob(const FilePath& root, std::string_view pattern,
-                                                     const PathGlobOptions& options = {});
+[[nodiscard]] Result<std::vector<FilePath>> PathGlob(
+    const FilePath& root, std::string_view pattern, const PathGlobOptions& options = {});
 
 } // namespace rad

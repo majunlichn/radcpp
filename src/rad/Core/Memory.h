@@ -66,9 +66,9 @@ public:
     void SetStackTraceDepth(std::size_t depth) noexcept;
     [[nodiscard]] std::size_t StackTraceDepth() const noexcept;
 
-    void RecordAllocation(void* ptr, std::size_t size,
-                          AllocationKind kind = AllocationKind::Unknown,
-                          std::source_location location = std::source_location::current()) noexcept;
+    void RecordAllocation(
+        void* ptr, std::size_t size, AllocationKind kind = AllocationKind::Unknown,
+        std::source_location location = std::source_location::current()) noexcept;
     // Removes the allocation for ptr. For Object/ObjectArray, ptr may be an interior base
     // subobject address; Raw/RawAligned require an exact pointer match.
     // kind must match the recorded AllocationKind.
@@ -150,8 +150,8 @@ template <typename T>
     assert(count <= std::numeric_limits<std::size_t>::max() / sizeof(T));
     T* ptr = new T[count];
 #if RAD_ENABLE_MEMORY_TRACKING
-    GetGlobalMemoryTracker().RecordAllocation(ptr, sizeof(T) * count, AllocationKind::ObjectArray,
-                                              location);
+    GetGlobalMemoryTracker().RecordAllocation(
+        ptr, sizeof(T) * count, AllocationKind::ObjectArray, location);
 #else
     static_cast<void>(location);
 #endif

@@ -121,14 +121,14 @@ void RemoveTemporaryFile(const FilePath& path) noexcept
 #endif
 }
 
-[[nodiscard]] Result<int> OpenDescriptor(const FilePath& path, int flags,
-                                         DescriptorKind kind = DescriptorKind::Regular) noexcept
+[[nodiscard]] Result<int> OpenDescriptor(
+    const FilePath& path, int flags, DescriptorKind kind = DescriptorKind::Regular) noexcept
 {
 #if defined(RAD_OS_WINDOWS)
     int descriptor = -1;
     const auto sharing = kind == DescriptorKind::AtomicReplacement ? _SH_DENYRW : _SH_DENYNO;
-    const auto error = _wsopen_s(&descriptor, path.c_str(), flags | _O_BINARY | _O_NOINHERIT,
-                                 sharing, _S_IREAD | _S_IWRITE);
+    const auto error = _wsopen_s(
+        &descriptor, path.c_str(), flags | _O_BINARY | _O_NOINHERIT, sharing, _S_IREAD | _S_IWRITE);
     if (error != 0)
     {
         return Failure(IoError(error));
@@ -280,8 +280,8 @@ File& File::operator=(File&& other) noexcept
     return *this;
 }
 
-Result<void> File::Open(const FilePath& path, FileAccess access,
-                        FileOpenDisposition disposition) noexcept
+Result<void> File::Open(
+    const FilePath& path, FileAccess access, FileOpenDisposition disposition) noexcept
 {
     const auto flags = GetOpenFlags(access, disposition);
     if (!flags || !IsValidPath(path))
@@ -320,8 +320,9 @@ Result<File> File::CreateTemporary(const FilePath& parent) noexcept
     return CreateTemporaryAt(resolved.value(), /*forAtomicReplacement=*/false);
 }
 
-Result<File> File::CreateTemporaryAt(const FilePath& absoluteParent, bool forAtomicReplacement,
-                                     FilePath::value_type excludedDigit) noexcept
+Result<File> File::CreateTemporaryAt(
+    const FilePath& absoluteParent, bool forAtomicReplacement,
+    FilePath::value_type excludedDigit) noexcept
 {
     const auto access = forAtomicReplacement ? FileAccess::Write : FileAccess::ReadWrite;
     const auto kind =
@@ -772,8 +773,9 @@ Result<void> File::WriteBytes(const FilePath& path, Span<const std::byte> conten
         if (status.type() != std::filesystem::file_type::not_found &&
             !std::filesystem::is_regular_file(status))
         {
-            return Failure(std::filesystem::is_directory(status) ? std::errc::is_a_directory
-                                                                 : std::errc::invalid_argument);
+            return Failure(
+                std::filesystem::is_directory(status) ? std::errc::is_a_directory
+                                                      : std::errc::invalid_argument);
         }
 
         const auto parent = destination.parent_path();
@@ -858,12 +860,13 @@ Result<void> File::AppendText(const FilePath& path, std::string_view content) no
 std::optional<std::uint32_t> File::Crc32(const FilePath& path) noexcept
 {
     rad::Crc32 hash;
-    if (!ProcessChunks(path,
-                       [&](const std::byte* data, std::size_t size)
-                       {
-                           hash.Update(data, size);
-                           return true;
-                       }))
+    if (!ProcessChunks(
+            path,
+            [&](const std::byte* data, std::size_t size)
+            {
+                hash.Update(data, size);
+                return true;
+            }))
     {
         return std::nullopt;
     }
@@ -878,8 +881,9 @@ std::optional<std::uint64_t> File::XxHash64(const FilePath& path) noexcept
         return std::nullopt;
     }
 
-    if (!ProcessChunks(path, [&](const std::byte* data, std::size_t size)
-                       { return XXH64_update(state.get(), data, size) == XXH_OK; }))
+    if (!ProcessChunks(
+            path, [&](const std::byte* data, std::size_t size)
+            { return XXH64_update(state.get(), data, size) == XXH_OK; }))
     {
         return std::nullopt;
     }
@@ -889,20 +893,22 @@ std::optional<std::uint64_t> File::XxHash64(const FilePath& path) noexcept
 std::optional<Sha256Digest> File::Sha256(const FilePath& path) noexcept
 {
     boost::hash2::sha2_256 hash;
-    if (!ProcessChunks(path,
-                       [&](const std::byte* data, std::size_t size)
-                       {
-                           hash.update(data, size);
-                           return true;
-                       }))
+    if (!ProcessChunks(
+            path,
+            [&](const std::byte* data, std::size_t size)
+            {
+                hash.update(data, size);
+                return true;
+            }))
     {
         return std::nullopt;
     }
 
     const auto digest = hash.result();
     Sha256Digest result{};
-    std::transform(digest.begin(), digest.end(), result.begin(),
-                   [](unsigned char value) { return static_cast<std::byte>(value); });
+    std::transform(
+        digest.begin(), digest.end(), result.begin(),
+        [](unsigned char value) { return static_cast<std::byte>(value); });
     return result;
 }
 

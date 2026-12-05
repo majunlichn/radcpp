@@ -44,8 +44,7 @@ namespace
     return std::nullopt;
 }
 
-[[nodiscard]] std::optional<std::string> NormalizeUri(std::string_view text,
-                                                       bool retrieval = false)
+[[nodiscard]] std::optional<std::string> NormalizeUri(std::string_view text, bool retrieval = false)
 {
     const auto parsed = boost::urls::parse_uri(text);
     if (!parsed || (parsed->has_fragment() && (retrieval || !parsed->fragment().empty())))
@@ -91,8 +90,9 @@ bool JsonSchemaVocabularyProfile::IsKeywordEnabled(std::string_view keyword) con
 class JsonSchemaDialectResolver::Impl
 {
 public:
-    Impl(const JsonDocument& root, const JsonSchemaCompileOptions& options,
-         JsonSchemaDialect fallbackDialect, std::size_t maxDepth) :
+    Impl(
+        const JsonDocument& root, const JsonSchemaCompileOptions& options,
+        JsonSchemaDialect fallbackDialect, std::size_t maxDepth) :
         m_root(root),
         m_options(options),
         m_fallbackDialect(fallbackDialect),
@@ -100,14 +100,14 @@ public:
     {
     }
 
-    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError>
-    Resolve(std::string_view uri)
+    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError> Resolve(
+        std::string_view uri)
     {
         return Resolve(uri, m_root.Uri(), "/$schema");
     }
 
-    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError>
-    Resolve(std::string_view uri, std::string_view sourceUri, std::string_view sourcePath)
+    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError> Resolve(
+        std::string_view uri, std::string_view sourceUri, std::string_view sourcePath)
     {
         return ResolveMeta(uri, sourceUri, sourcePath, 0);
     }
@@ -133,9 +133,9 @@ private:
         std::optional<JsonSchemaCompileError> identifierError;
     };
 
-    [[nodiscard]] JsonSchemaCompileError Error(JsonSchemaCompileErrorCode code,
-                                               std::string_view uri, std::string_view path,
-                                               std::string message) const
+    [[nodiscard]] JsonSchemaCompileError Error(
+        JsonSchemaCompileErrorCode code, std::string_view uri, std::string_view path,
+        std::string message) const
     {
         m_failureKind = FailureKind::Other;
         return {code, std::string(uri), std::string(path), std::move(message)};
@@ -150,17 +150,19 @@ private:
         }
     }
 
-    void Scan(const JsonValue& value, std::string path, std::string base,
-              const std::string& documentUri, std::size_t parent = NoParent,
-              std::string keyword = {}, bool arrayChild = false, std::size_t depth = 0)
+    void Scan(
+        const JsonValue& value, std::string path, std::string base, const std::string& documentUri,
+        std::size_t parent = NoParent, std::string keyword = {}, bool arrayChild = false,
+        std::size_t depth = 0)
     {
         if (parent != NoParent && !value.is_object() && !value.is_bool())
         {
             return;
         }
         const auto index = m_nodes.size();
-        m_nodes.push_back({&value, path, base, documentUri, parent, std::move(keyword), arrayChild,
-                           depth, std::nullopt});
+        m_nodes.push_back(
+            {&value, path, base, documentUri, parent, std::move(keyword), arrayChild, depth,
+             std::nullopt});
         if (parent == NoParent && !documentUri.empty())
         {
             AddIdentifier(documentUri, index);
@@ -178,9 +180,9 @@ private:
             boost::urls::url resolved(base);
             if (!parsed || !resolved.resolve(*parsed) || !resolved.fragment().empty())
             {
-                m_nodes[index].identifierError =
-                    Error(JsonSchemaCompileErrorCode::InvalidSchema, documentUri,
-                          ChildPath(path, "$id"), "$id must be a fragment-free URI reference");
+                m_nodes[index].identifierError = Error(
+                    JsonSchemaCompileErrorCode::InvalidSchema, documentUri, ChildPath(path, "$id"),
+                    "$id must be a fragment-free URI reference");
             }
             else
             {
@@ -208,8 +210,9 @@ private:
                 *child, ChildPath(path, description.name), description.CandidateShape(),
                 [&](const JsonValue& schema, std::string childPath, bool arrayChild)
                 {
-                    Scan(schema, std::move(childPath), base, documentUri, index,
-                         std::string(description.name), arrayChild, depth + 1);
+                    Scan(
+                        schema, std::move(childPath), base, documentUri, index,
+                        std::string(description.name), arrayChild, depth + 1);
                 });
         }
     }
@@ -231,17 +234,18 @@ private:
                 const auto normalized = NormalizeUri(text, true);
                 if (!normalized)
                 {
-                    m_prepareError =
-                        Error(JsonSchemaCompileErrorCode::InvalidSchema, m_root.Uri(), "/$schema",
-                              "meta-schema retrieval URIs must be absolute and "
-                              "fragment-free");
+                    m_prepareError = Error(
+                        JsonSchemaCompileErrorCode::InvalidSchema, m_root.Uri(), "/$schema",
+                        "meta-schema retrieval URIs must be absolute and "
+                        "fragment-free");
                     return;
                 }
                 retrieval = *normalized;
                 if (!retrievals.insert(retrieval).second)
                 {
-                    m_prepareError = Error(JsonSchemaCompileErrorCode::InvalidSchema, retrieval,
-                                           "", "duplicate meta-schema document retrieval URI");
+                    m_prepareError = Error(
+                        JsonSchemaCompileErrorCode::InvalidSchema, retrieval, "",
+                        "duplicate meta-schema document retrieval URI");
                     return;
                 }
             }
@@ -260,15 +264,16 @@ private:
                               : Result<void, JsonSchemaCompileError>(Success());
     }
 
-    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError>
-    Semantics(std::size_t index, std::size_t depth)
+    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError> Semantics(
+        std::size_t index, std::size_t depth)
     {
         // Copy: resolving a bundled meta-schema can grow the node catalogue.
         const auto node = m_nodes[index];
         if (depth > m_maxDepth)
         {
-            return Failure(Error(JsonSchemaCompileErrorCode::DepthLimitExceeded, node.documentUri,
-                                 node.path, "maximum meta-schema resolution depth exceeded"));
+            return Failure(Error(
+                JsonSchemaCompileErrorCode::DepthLimitExceeded, node.documentUri, node.path,
+                "maximum meta-schema resolution depth exceeded"));
         }
         if (node.value->is_object())
         {
@@ -276,12 +281,13 @@ private:
             {
                 if (!schema->is_string())
                 {
-                    return Failure(Error(JsonSchemaCompileErrorCode::InvalidSchema,
-                                         node.documentUri, ChildPath(node.path, "$schema"),
-                                         "$schema must be an absolute URI string"));
+                    return Failure(Error(
+                        JsonSchemaCompileErrorCode::InvalidSchema, node.documentUri,
+                        ChildPath(node.path, "$schema"), "$schema must be an absolute URI string"));
                 }
-                auto declared = ResolveMeta(StringView(schema->as_string()), node.documentUri,
-                                            ChildPath(node.path, "$schema"), depth + 1);
+                auto declared = ResolveMeta(
+                    StringView(schema->as_string()), node.documentUri,
+                    ChildPath(node.path, "$schema"), depth + 1);
                 if (!declared)
                 {
                     return declared;
@@ -289,9 +295,10 @@ private:
                 if (declared.value().dialect != JsonSchemaDialect::Draft7 &&
                     node.parent != NoParent && !node.value->as_object().contains("$id"))
                 {
-                    return Failure(Error(JsonSchemaCompileErrorCode::InvalidSchema,
-                                         node.documentUri, ChildPath(node.path, "$schema"),
-                                         "$schema must be declared at a resource root"));
+                    return Failure(Error(
+                        JsonSchemaCompileErrorCode::InvalidSchema, node.documentUri,
+                        ChildPath(node.path, "$schema"),
+                        "$schema must be declared at a resource root"));
                 }
                 return declared;
             }
@@ -303,8 +310,7 @@ private:
         return Success(JsonSchemaVocabularyProfile{m_fallbackDialect});
     }
 
-    [[nodiscard]] Result<bool, JsonSchemaCompileError> Visible(std::size_t index,
-                                                              std::size_t depth)
+    [[nodiscard]] Result<bool, JsonSchemaCompileError> Visible(std::size_t index, std::size_t depth)
     {
         const auto node = m_nodes[index];
         if (node.parent == NoParent)
@@ -313,8 +319,9 @@ private:
         }
         if (depth > m_maxDepth || node.depth > m_maxDepth)
         {
-            return Failure(Error(JsonSchemaCompileErrorCode::DepthLimitExceeded, node.documentUri,
-                                 node.path, "maximum meta-schema resource depth exceeded"));
+            return Failure(Error(
+                JsonSchemaCompileErrorCode::DepthLimitExceeded, node.documentUri, node.path,
+                "maximum meta-schema resource depth exceeded"));
         }
         const auto parentVisible = Visible(node.parent, depth + 1);
         if (!parentVisible || !parentVisible.value())
@@ -353,17 +360,18 @@ private:
             }
             if (own.value().dialect != dialect)
             {
-                return Failure(Error(JsonSchemaCompileErrorCode::UnsupportedFeature,
-                                     node.documentUri, ChildPath(node.path, "$schema"),
-                                     "mixed underlying meta-schema drafts are not supported"));
+                return Failure(Error(
+                    JsonSchemaCompileErrorCode::UnsupportedFeature, node.documentUri,
+                    ChildPath(node.path, "$schema"),
+                    "mixed underlying meta-schema drafts are not supported"));
             }
         }
         return Success(true);
     }
 
-    [[nodiscard]] Result<std::size_t, JsonSchemaCompileError>
-    Find(const std::string& uri, std::string_view sourceUri, std::string_view sourcePath,
-         std::size_t depth)
+    [[nodiscard]] Result<std::size_t, JsonSchemaCompileError> Find(
+        const std::string& uri, std::string_view sourceUri, std::string_view sourcePath,
+        std::size_t depth)
     {
         m_failureKind = FailureKind::Other;
         const auto prepared = Prepare();
@@ -374,8 +382,8 @@ private:
         std::optional<std::size_t> selected;
         // Visibility checks may append bundled nodes, invalidating map iterators.
         const auto found = m_identifiers.find(uri);
-        const auto candidates = found == m_identifiers.end() ? std::vector<std::size_t>{}
-                                                             : found->second;
+        const auto candidates =
+            found == m_identifiers.end() ? std::vector<std::size_t>{} : found->second;
         for (const auto candidate : candidates)
         {
             m_failureKind = FailureKind::Other;
@@ -405,9 +413,10 @@ private:
             if (selected && *selected != candidate)
             {
                 const auto& node = m_nodes[candidate];
-                return Failure(Error(JsonSchemaCompileErrorCode::InvalidSchema, node.documentUri,
-                                     ChildPath(node.path, "$id"),
-                                     "conflicting meta-schema resource identifier: " + uri));
+                return Failure(Error(
+                    JsonSchemaCompileErrorCode::InvalidSchema, node.documentUri,
+                    ChildPath(node.path, "$id"),
+                    "conflicting meta-schema resource identifier: " + uri));
             }
             selected = candidate;
         }
@@ -425,8 +434,9 @@ private:
             auto parsed = ParseJson(*text);
             if (!parsed)
             {
-                return Failure(Error(JsonSchemaCompileErrorCode::InvalidSchema, uri, "",
-                                     "unable to parse bundled meta-schema"));
+                return Failure(Error(
+                    JsonSchemaCompileErrorCode::InvalidSchema, uri, "",
+                    "unable to parse bundled meta-schema"));
             }
             auto owned = std::make_unique<JsonValue>(std::move(parsed.value()));
             const auto index = m_nodes.size();
@@ -434,21 +444,23 @@ private:
             m_builtins.push_back(std::move(owned));
             return Success(index);
         }
-        return Failure(Error(JsonSchemaCompileErrorCode::UnsupportedFeature, sourceUri, sourcePath,
-                             "meta-schema is not registered for offline resolution: " + uri));
+        return Failure(Error(
+            JsonSchemaCompileErrorCode::UnsupportedFeature, sourceUri, sourcePath,
+            "meta-schema is not registered for offline resolution: " + uri));
     }
 
-    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError>
-    ResolveMeta(std::string_view text, std::string_view sourceUri, std::string_view sourcePath,
-                std::size_t depth)
+    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError> ResolveMeta(
+        std::string_view text, std::string_view sourceUri, std::string_view sourcePath,
+        std::size_t depth)
     {
         m_failureKind = FailureKind::Other;
         const auto uri = NormalizeUri(text);
         if (!uri || (*uri != text && *uri + "#" != text))
         {
-            return Failure(Error(JsonSchemaCompileErrorCode::InvalidSchema, sourceUri, sourcePath,
-                                 "$schema must be a normalized absolute URI with no nonempty "
-                                 "fragment"));
+            return Failure(Error(
+                JsonSchemaCompileErrorCode::InvalidSchema, sourceUri, sourcePath,
+                "$schema must be a normalized absolute URI with no nonempty "
+                "fragment"));
         }
         // Standard dialect defaults cannot be overridden by caller documents.
         if (const auto standard = StandardDialect(*uri))
@@ -457,8 +469,9 @@ private:
         }
         if (depth > m_maxDepth)
         {
-            return Failure(Error(JsonSchemaCompileErrorCode::DepthLimitExceeded, sourceUri,
-                                 sourcePath, "maximum meta-schema resolution depth exceeded"));
+            return Failure(Error(
+                JsonSchemaCompileErrorCode::DepthLimitExceeded, sourceUri, sourcePath,
+                "maximum meta-schema resolution depth exceeded"));
         }
         if (const auto pending = m_provisional.find(*uri); pending != m_provisional.end())
         {
@@ -466,8 +479,9 @@ private:
         }
         if (m_active.contains(*uri))
         {
-            auto error = Error(JsonSchemaCompileErrorCode::InvalidSchema, sourceUri, sourcePath,
-                               "cyclic meta-schema $schema declaration: " + *uri);
+            auto error = Error(
+                JsonSchemaCompileErrorCode::InvalidSchema, sourceUri, sourcePath,
+                "cyclic meta-schema $schema declaration: " + *uri);
             m_failureKind = FailureKind::Cycle;
             return Failure(std::move(error));
         }
@@ -487,9 +501,9 @@ private:
         return result;
     }
 
-    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError>
-    ResolveCustom(const std::string& uri, std::string_view sourceUri,
-                  std::string_view sourcePath, std::size_t depth)
+    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError> ResolveCustom(
+        const std::string& uri, std::string_view sourceUri, std::string_view sourcePath,
+        std::size_t depth)
     {
         const auto selected = Find(uri, sourceUri, sourcePath, depth);
         if (!selected)
@@ -499,18 +513,18 @@ private:
         return Profile(selected.value(), depth);
     }
 
-    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError>
-    Profile(std::size_t index, std::size_t depth)
+    [[nodiscard]] Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError> Profile(
+        std::size_t index, std::size_t depth)
     {
         const auto node = m_nodes[index];
         if (!node.value->is_object() && !node.value->is_bool())
         {
-            return Failure(Error(JsonSchemaCompileErrorCode::InvalidSchema, node.documentUri,
-                                 node.path, "meta-schema must be an object or boolean"));
+            return Failure(Error(
+                JsonSchemaCompileErrorCode::InvalidSchema, node.documentUri, node.path,
+                "meta-schema must be an object or boolean"));
         }
-        const auto* declaration = node.value->is_object()
-                                      ? node.value->as_object().if_contains("$schema")
-                                      : nullptr;
+        const auto* declaration =
+            node.value->is_object() ? node.value->as_object().if_contains("$schema") : nullptr;
         auto semantics = declaration ? Semantics(index, depth + 1)
                                      : Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError>(
                                            Success(JsonSchemaVocabularyProfile{m_fallbackDialect}));
@@ -521,13 +535,13 @@ private:
         auto profile = JsonSchemaVocabularyProfile{semantics.value().dialect};
         if (profile.dialect == JsonSchemaDialect::Draft7)
         {
-            return Failure(Error(JsonSchemaCompileErrorCode::UnsupportedFeature, node.documentUri,
-                                 ChildPath(node.path, "$schema"),
-                                 "custom Draft 7 meta-schema dialects are not supported"));
+            return Failure(Error(
+                JsonSchemaCompileErrorCode::UnsupportedFeature, node.documentUri,
+                ChildPath(node.path, "$schema"),
+                "custom Draft 7 meta-schema dialects are not supported"));
         }
-        const auto* vocabulary = node.value->is_object()
-                                     ? node.value->as_object().if_contains("$vocabulary")
-                                     : nullptr;
+        const auto* vocabulary =
+            node.value->is_object() ? node.value->as_object().if_contains("$vocabulary") : nullptr;
         // These flags describe schemas selecting this meta-schema. Its own keyword
         // semantics come from its $schema, not from this $vocabulary declaration.
         // An absent $vocabulary uses standard defaults, not inherited flags or $ref.
@@ -583,25 +597,23 @@ private:
     std::unordered_set<std::string> m_active;
 }; // class JsonSchemaDialectResolver::Impl
 
-JsonSchemaDialectResolver::JsonSchemaDialectResolver(const JsonDocument& root,
-                                                     const JsonSchemaCompileOptions& options,
-                                                     JsonSchemaDialect fallbackDialect,
-                                                     std::size_t maxDepth) :
+JsonSchemaDialectResolver::JsonSchemaDialectResolver(
+    const JsonDocument& root, const JsonSchemaCompileOptions& options,
+    JsonSchemaDialect fallbackDialect, std::size_t maxDepth) :
     m_impl(std::make_unique<Impl>(root, options, fallbackDialect, maxDepth))
 {
 }
 
 JsonSchemaDialectResolver::~JsonSchemaDialectResolver() = default;
 
-Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError>
-JsonSchemaDialectResolver::Resolve(std::string_view uri)
+Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError> JsonSchemaDialectResolver::Resolve(
+    std::string_view uri)
 {
     return m_impl->Resolve(uri);
 }
 
-Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError>
-JsonSchemaDialectResolver::Resolve(std::string_view uri, std::string_view sourceUri,
-                                   std::string_view sourcePath)
+Result<JsonSchemaVocabularyProfile, JsonSchemaCompileError> JsonSchemaDialectResolver::Resolve(
+    std::string_view uri, std::string_view sourceUri, std::string_view sourcePath)
 {
     return m_impl->Resolve(uri, sourceUri, sourcePath);
 }

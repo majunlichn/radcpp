@@ -55,8 +55,8 @@ namespace
     return desiredChannels >= 0 && desiredChannels <= 4;
 }
 
-[[nodiscard]] bool ValidateDimensions(int width, int height, int channels, int bytesPerValue = 1,
-                                      int maxDimension = INT_MAX) noexcept
+[[nodiscard]] bool ValidateDimensions(
+    int width, int height, int channels, int bytesPerValue = 1, int maxDimension = INT_MAX) noexcept
 {
     if ((width <= 0) || (height <= 0) || (channels < 1) || (channels > 4) || (bytesPerValue <= 0) ||
         (width > maxDimension) || (height > maxDimension))
@@ -166,8 +166,8 @@ ImageUnorm8::ImageUnorm8(int width, int height, int channels, std::vector<std::u
     }
 }
 
-std::optional<ImageUnorm8> ImageUnorm8::LoadFromFile(const std::string& fileName,
-                                                     int desiredChannels)
+std::optional<ImageUnorm8> ImageUnorm8::LoadFromFile(
+    const std::string& fileName, int desiredChannels)
 {
     if (!ValidateDesiredChannels(desiredChannels))
     {
@@ -178,8 +178,9 @@ std::optional<ImageUnorm8> ImageUnorm8::LoadFromFile(const std::string& fileName
     int height = 0;
     int sourceChannels = 0;
     using ImageData = std::unique_ptr<stbi_uc, decltype(&stbi_image_free)>;
-    ImageData pixels{stbi_load(fileName.c_str(), &width, &height, &sourceChannels, desiredChannels),
-                     &stbi_image_free};
+    ImageData pixels{
+        stbi_load(fileName.c_str(), &width, &height, &sourceChannels, desiredChannels),
+        &stbi_image_free};
     if (!pixels)
     {
         return std::nullopt;
@@ -187,12 +188,13 @@ std::optional<ImageUnorm8> ImageUnorm8::LoadFromFile(const std::string& fileName
 
     const int channels = desiredChannels != 0 ? desiredChannels : sourceChannels;
     const std::size_t valueCount = CheckedValueCount(width, height, channels);
-    return ImageUnorm8{width, height, channels,
-                       std::vector<std::uint8_t>{pixels.get(), pixels.get() + valueCount}};
+    return ImageUnorm8{
+        width, height, channels,
+        std::vector<std::uint8_t>{pixels.get(), pixels.get() + valueCount}};
 }
 
-std::optional<ImageUnorm8> ImageUnorm8::LoadFromMemory(const void* data, std::size_t size,
-                                                       int desiredChannels)
+std::optional<ImageUnorm8> ImageUnorm8::LoadFromMemory(
+    const void* data, std::size_t size, int desiredChannels)
 {
     if ((!ValidateDesiredChannels(desiredChannels)) || (data == nullptr) || (size == 0) ||
         (size > static_cast<std::size_t>(INT_MAX)))
@@ -204,10 +206,11 @@ std::optional<ImageUnorm8> ImageUnorm8::LoadFromMemory(const void* data, std::si
     int height = 0;
     int sourceChannels = 0;
     using ImageData = std::unique_ptr<stbi_uc, decltype(&stbi_image_free)>;
-    ImageData pixels{stbi_load_from_memory(static_cast<const stbi_uc*>(data),
-                                           static_cast<int>(size), &width, &height, &sourceChannels,
-                                           desiredChannels),
-                     &stbi_image_free};
+    ImageData pixels{
+        stbi_load_from_memory(
+            static_cast<const stbi_uc*>(data), static_cast<int>(size), &width, &height,
+            &sourceChannels, desiredChannels),
+        &stbi_image_free};
     if (!pixels)
     {
         return std::nullopt;
@@ -215,8 +218,9 @@ std::optional<ImageUnorm8> ImageUnorm8::LoadFromMemory(const void* data, std::si
 
     const int channels = desiredChannels != 0 ? desiredChannels : sourceChannels;
     const std::size_t valueCount = CheckedValueCount(width, height, channels);
-    return ImageUnorm8{width, height, channels,
-                       std::vector<std::uint8_t>{pixels.get(), pixels.get() + valueCount}};
+    return ImageUnorm8{
+        width, height, channels,
+        std::vector<std::uint8_t>{pixels.get(), pixels.get() + valueCount}};
 }
 
 bool ImageUnorm8::SavePNG(const std::string& fileName) const noexcept
@@ -230,8 +234,8 @@ bool ImageUnorm8::SavePNG(const std::string& fileName) const noexcept
            0;
 }
 
-bool ImageUnorm8::SavePNG(const std::string& fileName, int x, int y, int width,
-                          int height) const noexcept
+bool ImageUnorm8::SavePNG(
+    const std::string& fileName, int x, int y, int width, int height) const noexcept
 {
     if ((Empty()) || (x < 0) || (y < 0) || (width <= 0) || (height <= 0) || (x > m_width - width) ||
         (y > m_height - height) || (!ValidatePngDimensions(width, height, m_channels)))
@@ -250,8 +254,8 @@ bool ImageUnorm8::SaveJPEG(const std::string& fileName, int quality) const noexc
     {
         return false;
     }
-    return stbi_write_jpg(fileName.c_str(), m_width, m_height, m_channels, m_data.data(),
-                          quality) != 0;
+    return stbi_write_jpg(
+               fileName.c_str(), m_width, m_height, m_channels, m_data.data(), quality) != 0;
 }
 
 bool ImageUnorm8::SaveBMP(const std::string& fileName) const noexcept
@@ -308,8 +312,9 @@ ImageUnorm8 ImageUnorm8::Resize(int width, int height) const
         throw std::length_error{"image dimensions are too large for stb_image_resize"};
     }
     ImageUnorm8 result{width, height, m_channels};
-    if (!stbir_resize_uint8_linear(m_data.data(), m_width, m_height, 0, result.Data(), width,
-                                   height, 0, PixelLayout(m_channels)))
+    if (!stbir_resize_uint8_linear(
+            m_data.data(), m_width, m_height, 0, result.Data(), width, height, 0,
+            PixelLayout(m_channels)))
     {
         throw std::runtime_error{"stb_image_resize failed to resize image"};
     }
@@ -320,8 +325,9 @@ ImageFloat32 ImageUnorm8::ToFloat32() const
 {
     ValidateImage(m_width, m_height, m_channels, m_data.size());
     std::vector<float> pixels(m_data.size());
-    std::transform(m_data.begin(), m_data.end(), pixels.begin(),
-                   [](std::uint8_t value) { return static_cast<float>(value) / 255.0f; });
+    std::transform(
+        m_data.begin(), m_data.end(), pixels.begin(),
+        [](std::uint8_t value) { return static_cast<float>(value) / 255.0f; });
     return ImageFloat32{m_width, m_height, m_channels, std::move(pixels)};
 }
 
@@ -345,8 +351,8 @@ ImageFloat32::ImageFloat32(int width, int height, int channels, std::vector<floa
     }
 }
 
-std::optional<ImageFloat32> ImageFloat32::LoadFromFile(const std::string& fileName,
-                                                       int desiredChannels)
+std::optional<ImageFloat32> ImageFloat32::LoadFromFile(
+    const std::string& fileName, int desiredChannels)
 {
     if (!ValidateDesiredChannels(desiredChannels))
     {
@@ -376,12 +382,12 @@ std::optional<ImageFloat32> ImageFloat32::LoadFromFile(const std::string& fileNa
 
     const int channels = desiredChannels != 0 ? desiredChannels : sourceChannels;
     const std::size_t valueCount = CheckedValueCount(width, height, channels);
-    return ImageFloat32{width, height, channels,
-                        std::vector<float>{pixels.get(), pixels.get() + valueCount}};
+    return ImageFloat32{
+        width, height, channels, std::vector<float>{pixels.get(), pixels.get() + valueCount}};
 }
 
-std::optional<ImageFloat32> ImageFloat32::LoadFromMemory(const void* data, std::size_t size,
-                                                         int desiredChannels)
+std::optional<ImageFloat32> ImageFloat32::LoadFromMemory(
+    const void* data, std::size_t size, int desiredChannels)
 {
     if ((!ValidateDesiredChannels(desiredChannels)) || (data == nullptr) || (size == 0) ||
         (size > static_cast<std::size_t>(INT_MAX)))
@@ -402,10 +408,11 @@ std::optional<ImageFloat32> ImageFloat32::LoadFromMemory(const void* data, std::
     int height = 0;
     int sourceChannels = 0;
     using ImageData = std::unique_ptr<float, decltype(&stbi_image_free)>;
-    ImageData pixels{stbi_loadf_from_memory(static_cast<const stbi_uc*>(data),
-                                            static_cast<int>(size), &width, &height,
-                                            &sourceChannels, desiredChannels),
-                     &stbi_image_free};
+    ImageData pixels{
+        stbi_loadf_from_memory(
+            static_cast<const stbi_uc*>(data), static_cast<int>(size), &width, &height,
+            &sourceChannels, desiredChannels),
+        &stbi_image_free};
     if (!pixels)
     {
         return std::nullopt;
@@ -413,8 +420,8 @@ std::optional<ImageFloat32> ImageFloat32::LoadFromMemory(const void* data, std::
 
     const int channels = desiredChannels != 0 ? desiredChannels : sourceChannels;
     const std::size_t valueCount = CheckedValueCount(width, height, channels);
-    return ImageFloat32{width, height, channels,
-                        std::vector<float>{pixels.get(), pixels.get() + valueCount}};
+    return ImageFloat32{
+        width, height, channels, std::vector<float>{pixels.get(), pixels.get() + valueCount}};
 }
 
 bool ImageFloat32::SavePNG(const std::string& fileName) const noexcept
@@ -429,8 +436,8 @@ bool ImageFloat32::SavePNG(const std::string& fileName) const noexcept
     }
 }
 
-bool ImageFloat32::SavePNG(const std::string& fileName, int x, int y, int width,
-                           int height) const noexcept
+bool ImageFloat32::SavePNG(
+    const std::string& fileName, int x, int y, int width, int height) const noexcept
 {
     try
     {
@@ -486,12 +493,13 @@ bool ImageFloat32::SaveHDR(const std::string& fileName) const noexcept
         return false;
     }
     constexpr float MaximumValue = 0x1p127f;
-    if (std::ranges::any_of(m_data,
-                            [](float value)
-                            {
-                                return std::isnan(value) || std::isinf(value) || (value < 0.0f) ||
-                                       (value >= MaximumValue);
-                            }))
+    if (std::ranges::any_of(
+            m_data,
+            [](float value)
+            {
+                return std::isnan(value) || std::isinf(value) || (value < 0.0f) ||
+                       (value >= MaximumValue);
+            }))
     {
         return false;
     }
@@ -525,8 +533,9 @@ ImageFloat32 ImageFloat32::Resize(int width, int height) const
         throw std::invalid_argument{"image alpha values must be finite and between 0 and 1"};
     }
     ImageFloat32 result{width, height, m_channels};
-    if (!stbir_resize_float_linear(m_data.data(), m_width, m_height, 0, result.Data(), width,
-                                   height, 0, PixelLayout(m_channels)))
+    if (!stbir_resize_float_linear(
+            m_data.data(), m_width, m_height, 0, result.Data(), width, height, 0,
+            PixelLayout(m_channels)))
     {
         throw std::runtime_error{"stb_image_resize failed to resize image"};
     }
@@ -537,13 +546,13 @@ ImageUnorm8 ImageFloat32::ToUnorm8() const
 {
     ValidateImage(m_width, m_height, m_channels, m_data.size());
     std::vector<std::uint8_t> pixels(m_data.size());
-    std::transform(m_data.begin(), m_data.end(), pixels.begin(),
-                   [](float value)
-                   {
-                       const float clamped =
-                           std::isnan(value) ? 0.0f : std::clamp(value, 0.0f, 1.0f);
-                       return static_cast<std::uint8_t>(std::lround(clamped * 255.0f));
-                   });
+    std::transform(
+        m_data.begin(), m_data.end(), pixels.begin(),
+        [](float value)
+        {
+            const float clamped = std::isnan(value) ? 0.0f : std::clamp(value, 0.0f, 1.0f);
+            return static_cast<std::uint8_t>(std::lround(clamped * 255.0f));
+        });
     return ImageUnorm8{m_width, m_height, m_channels, std::move(pixels)};
 }
 

@@ -49,8 +49,8 @@ TEST(JsonSchemaDialects, DefaultSelection)
         const auto compiled = rad::JsonSchema::Compile(MakeJsonDocument(schema));
         ASSERT_TRUE(compiled) << compiled.error().message;
         EXPECT_EQ(compiled.value().Dialect(), rad::JsonSchemaDialect::Draft2020_12);
-        EXPECT_EQ(static_cast<bool>(compiled.value().Validate(1)),
-                  !schema.is_bool() || schema.as_bool());
+        EXPECT_EQ(
+            static_cast<bool>(compiled.value().Validate(1)), !schema.is_bool() || schema.as_bool());
     }
     const auto schema = rad::JsonObject{{"prefixItems", rad::JsonArray{false}}};
     const auto compiled = rad::JsonSchema::Compile(MakeJsonDocument(schema));
@@ -65,8 +65,9 @@ TEST(JsonSchemaDialects, DefaultSelection)
             rad::JsonSchema::Compile(MakeJsonDocument(schema), {.dialect = selected});
         ASSERT_TRUE(explicitDefault) << explicitDefault.error().message;
         EXPECT_EQ(explicitDefault.value().Dialect(), selected);
-        EXPECT_EQ(static_cast<bool>(explicitDefault.value().Validate(rad::JsonArray{1})),
-                  selected != rad::JsonSchemaDialect::Draft2020_12);
+        EXPECT_EQ(
+            static_cast<bool>(explicitDefault.value().Validate(rad::JsonArray{1})),
+            selected != rad::JsonSchemaDialect::Draft2020_12);
     }
     const auto invalidDialect = rad::JsonSchema::Compile(
         MakeJsonDocument(true), {.dialect = static_cast<rad::JsonSchemaDialect>(999)});
@@ -109,8 +110,9 @@ TEST(JsonSchemaDialects, RootDeclarationPrecedesReferenceSemantics)
                 rad::JsonSchema::Compile(MakeJsonDocument(root, rootUri), {.dialect = selected});
             ASSERT_TRUE(compiled) << compiled.error().message;
             EXPECT_EQ(compiled.value().Dialect(), declared.dialect);
-            EXPECT_EQ(static_cast<bool>(compiled.value().Validate(1)),
-                      declared.dialect == rad::JsonSchemaDialect::Draft7);
+            EXPECT_EQ(
+                static_cast<bool>(compiled.value().Validate(1)),
+                declared.dialect == rad::JsonSchemaDialect::Draft7);
             EXPECT_FALSE(compiled.value().Validate("invalid"));
         }
     }
@@ -149,8 +151,9 @@ TEST(JsonSchemaDialects, InvalidRootDeclarationBesideReference)
 
 TEST(JsonSchemaDialects, DeclarationsRequireResourceRoots)
 {
-    for (const auto uri : {"https://json-schema.org/draft/2019-09/schema",
-                           "https://json-schema.org/draft/2020-12/schema"})
+    for (const auto uri :
+         {"https://json-schema.org/draft/2019-09/schema",
+          "https://json-schema.org/draft/2020-12/schema"})
     {
         SCOPED_TRACE(uri);
         const std::string rootUri = "https://example.com/root.json";
@@ -181,8 +184,10 @@ TEST(JsonSchemaDialects, DeclarationsRequireResourceRoots)
                               {"$schema", uri},
                               {"$defs",
                                rad::JsonObject{
-                                   {"meta", rad::JsonObject{{"$id", "https://example.com/meta"},
-                                                            {"$schema", uri}}}}}}}}}},
+                                   {"meta",
+                                    rad::JsonObject{
+                                        {"$id", "https://example.com/meta"},
+                                        {"$schema", uri}}}}}}}}}},
                 "https://example.com/wrapper.json"),
         };
         // Resolving the embedded meta-schema also checks its containing schema's dialect.
@@ -216,8 +221,9 @@ TEST(JsonSchemaDialects, StandardMetaSchemaDiagnostics)
     {
         SCOPED_TRACE(draft.uri);
         const auto compiled = rad::JsonSchema::Compile(
-            MakeJsonDocument(rad::JsonObject{
-                {"$ref", std::string(draft.uri) + "#" + std::string(draft.definition)}}),
+            MakeJsonDocument(
+                rad::JsonObject{
+                    {"$ref", std::string(draft.uri) + "#" + std::string(draft.definition)}}),
             {.dialect = draft.dialect});
         ASSERT_TRUE(compiled) << compiled.error().schemaUri << compiled.error().schemaPath << ": "
                               << compiled.error().message;
@@ -225,8 +231,7 @@ TEST(JsonSchemaDialects, StandardMetaSchemaDiagnostics)
         ASSERT_FALSE(invalid);
         ASSERT_EQ(invalid.errors.size(), 1);
         EXPECT_EQ(invalid.errors[0].instancePath, "");
-        EXPECT_EQ(invalid.errors[0].schemaPath,
-                  std::string(draft.definition) + "/minimum");
+        EXPECT_EQ(invalid.errors[0].schemaPath, std::string(draft.definition) + "/minimum");
         EXPECT_EQ(invalid.errors[0].schemaUri, draft.uri);
     }
 }
@@ -251,8 +256,9 @@ TEST(JsonSchemaDialects, StandardMetaSchemaPrecedence)
         {
             rad::JsonSchemaCompileOptions options{.dialect = draft.dialect};
             options.documents = {
-                MakeJsonDocument(rad::JsonObject{{"$id", draft.uri}, {"const", "caller"}},
-                                 alias ? "https://example.com/meta.json" : std::string(draft.uri)),
+                MakeJsonDocument(
+                    rad::JsonObject{{"$id", draft.uri}, {"const", "caller"}},
+                    alias ? "https://example.com/meta.json" : std::string(draft.uri)),
             };
             const auto compiled = rad::JsonSchema::Compile(MakeJsonDocument(root), options);
             ASSERT_TRUE(compiled) << compiled.error().message;
@@ -264,21 +270,22 @@ TEST(JsonSchemaDialects, StandardMetaSchemaPrecedence)
             EXPECT_EQ(invalid.errors[0].schemaUri, options.documents[0]->Uri());
         }
         const auto local = rad::ParseJson(
-            std::format(R"json({{"$id": "{}", "type": "object",
+            std::format(
+                R"json({{"$id": "{}", "type": "object",
                                "properties": {{"value": {{"$ref": "{}"}}}}}})json",
-                        draft.uri, draft.uri));
+                draft.uri, draft.uri));
         ASSERT_TRUE(local);
         const auto compiled =
             rad::JsonSchema::Compile(MakeJsonDocument(local.value()), {.dialect = draft.dialect});
         ASSERT_TRUE(compiled) << compiled.error().message;
-        EXPECT_TRUE(compiled.value().Validate(
-            rad::JsonObject{{"value", rad::JsonObject{{"type", 7}}}}));
+        EXPECT_TRUE(
+            compiled.value().Validate(rad::JsonObject{{"value", rad::JsonObject{{"type", 7}}}}));
 
         if (draft.dialect != rad::JsonSchemaDialect::Draft7)
         {
             rad::JsonSchemaCompileOptions options{.dialect = draft.dialect};
-            const auto uri = std::string(draft.uri.substr(0, draft.uri.rfind('/'))) +
-                             "/meta/validation";
+            const auto uri =
+                std::string(draft.uri.substr(0, draft.uri.rfind('/'))) + "/meta/validation";
             options.documents = {
                 MakeJsonDocument(rad::JsonObject{{"const", rad::JsonObject{{"type", 42}}}}, uri),
             };
@@ -317,7 +324,8 @@ TEST(JsonSchemaDialects, VocabularyDeclarations)
         rad::JsonSchemaCompileOptions options{.dialect = dialect};
         const auto base = rad::JsonObject{
             {"$vocabulary", rad::JsonObject{{core, true}, {"urn:example:optional", false}}},
-            {"type", "integer"}, {"minimum", 2},
+            {"type", "integer"},
+            {"minimum", 2},
         };
         const auto compiled = rad::JsonSchema::Compile(MakeJsonDocument(base, rootUri), options);
         ASSERT_TRUE(compiled) << compiled.error().message;
@@ -346,10 +354,10 @@ TEST(JsonSchemaDialects, VocabularyDeclarations)
                 rad::JsonSchema::Compile(MakeJsonDocument(schema, rootUri), options);
             ASSERT_FALSE(invalid);
             EXPECT_EQ(invalid.error().code, testCase.code);
-            EXPECT_EQ(invalid.error().schemaPath,
-                      testCase.uri.starts_with("HTTPS:")
-                          ? "/$vocabulary/HTTPS:~1~1example.com~1optional"
-                          : "/$vocabulary/" + std::string(testCase.uri));
+            EXPECT_EQ(
+                invalid.error().schemaPath, testCase.uri.starts_with("HTTPS:")
+                                                ? "/$vocabulary/HTTPS:~1~1example.com~1optional"
+                                                : "/$vocabulary/" + std::string(testCase.uri));
             EXPECT_EQ(invalid.error().schemaUri, rootUri);
         }
         auto format = base;
@@ -372,20 +380,21 @@ TEST(JsonSchemaDialects, VocabularyDeclarations)
                 MakeJsonDocument(rad::JsonObject{{"$vocabulary", vocabulary}}, rootUri), options);
             ASSERT_FALSE(invalid);
             EXPECT_EQ(invalid.error().code, rad::JsonSchemaCompileErrorCode::InvalidSchema);
-            EXPECT_EQ(invalid.error().schemaPath,
-                      vocabulary.is_object() && vocabulary.as_object().contains(core)
-                          ? "/$vocabulary/https:~1~1json-schema.org~1draft~1" +
-                                std::string(dialect == rad::JsonSchemaDialect::Draft2019_09
-                                                ? "2019-09"
-                                                : "2020-12") +
-                                "~1vocab~1core"
-                          : "/$vocabulary");
+            EXPECT_EQ(
+                invalid.error().schemaPath,
+                vocabulary.is_object() && vocabulary.as_object().contains(core)
+                    ? "/$vocabulary/https:~1~1json-schema.org~1draft~1" +
+                          std::string(
+                              dialect == rad::JsonSchemaDialect::Draft2019_09 ? "2019-09"
+                                                                              : "2020-12") +
+                          "~1vocab~1core"
+                    : "/$vocabulary");
             EXPECT_EQ(invalid.error().schemaUri, rootUri);
         }
     }
-    const auto ignored =
-        rad::JsonSchema::Compile(MakeJsonDocument(rad::JsonObject{{"$vocabulary", 42}}),
-                                 {.dialect = rad::JsonSchemaDialect::Draft7});
+    const auto ignored = rad::JsonSchema::Compile(
+        MakeJsonDocument(rad::JsonObject{{"$vocabulary", 42}}),
+        {.dialect = rad::JsonSchemaDialect::Draft7});
     ASSERT_TRUE(ignored) << ignored.error().message;
     EXPECT_TRUE(ignored.value().Validate(1));
 }
@@ -402,10 +411,11 @@ TEST(JsonSchemaDialects, MetaSchemaCompilationDepth)
         const std::string rootUri = "https://example.com/root.json";
         rad::JsonSchemaCompileOptions options;
         options.documents = {
-            MakeJsonDocument(rad::JsonObject{{"$schema", "https://example.com/meta-b.json"}},
-                             "https://example.com/meta-a.json"),
-            MakeJsonDocument(rad::JsonObject{{"$schema", standard}},
-                             "https://example.com/meta-b.json"),
+            MakeJsonDocument(
+                rad::JsonObject{{"$schema", "https://example.com/meta-b.json"}},
+                "https://example.com/meta-a.json"),
+            MakeJsonDocument(
+                rad::JsonObject{{"$schema", standard}}, "https://example.com/meta-b.json"),
         };
         const rad::JsonValue schema =
             rad::JsonObject{{"$schema", "https://example.com/meta-a.json"}, {"type", "integer"}};
@@ -444,8 +454,9 @@ TEST(JsonSchemaDialects, MetaSchemaCompilationDepth)
                     {"$schema", standard},
                     {"$defs",
                      rad::JsonObject{
-                         {"meta", rad::JsonObject{{"$id", "https://example.com/embedded"},
-                                                  {"$schema", standard}}}}},
+                         {"meta",
+                          rad::JsonObject{
+                              {"$id", "https://example.com/embedded"}, {"$schema", standard}}}}},
                 },
                 "https://example.com/container.json"),
         };
@@ -455,8 +466,8 @@ TEST(JsonSchemaDialects, MetaSchemaCompilationDepth)
         const auto resourceLimited =
             rad::JsonSchema::Compile(MakeJsonDocument(embedded, rootUri), options);
         ASSERT_FALSE(resourceLimited);
-        EXPECT_EQ(resourceLimited.error().code,
-                  rad::JsonSchemaCompileErrorCode::DepthLimitExceeded);
+        EXPECT_EQ(
+            resourceLimited.error().code, rad::JsonSchemaCompileErrorCode::DepthLimitExceeded);
         EXPECT_EQ(resourceLimited.error().schemaUri, "https://example.com/container.json");
         EXPECT_EQ(resourceLimited.error().schemaPath, "/$defs/meta");
         options.maxCompilationDepth = 1;
@@ -476,18 +487,22 @@ TEST(JsonSchemaDialects, CustomSelection)
         const std::string rootUri = "https://example.com/root.json";
         rad::JsonSchemaCompileOptions options;
         options.documents = {
-            MakeJsonDocument(rad::JsonObject{{"$id", "https://example.com/applicator"},
-                                             {"$schema", base + "schema"},
-                                             {"$vocabulary",
-                                              rad::JsonObject{{base + "vocab/core", true},
-                                                              {base + "vocab/applicator", true}}}},
-                             "https://example.com/meta-a.json"),
-            MakeJsonDocument(rad::JsonObject{{"$id", "https://example.com/validation"},
-                                             {"$schema", base + "schema"},
-                                             {"$vocabulary",
-                                              rad::JsonObject{{base + "vocab/core", true},
-                                                              {base + "vocab/validation", false}}}},
-                             "https://example.com/meta-b.json"),
+            MakeJsonDocument(
+                rad::JsonObject{
+                    {"$id", "https://example.com/applicator"},
+                    {"$schema", base + "schema"},
+                    {"$vocabulary",
+                     rad::JsonObject{
+                         {base + "vocab/core", true}, {base + "vocab/applicator", true}}}},
+                "https://example.com/meta-a.json"),
+            MakeJsonDocument(
+                rad::JsonObject{
+                    {"$id", "https://example.com/validation"},
+                    {"$schema", base + "schema"},
+                    {"$vocabulary",
+                     rad::JsonObject{
+                         {base + "vocab/core", true}, {base + "vocab/validation", false}}}},
+                "https://example.com/meta-b.json"),
         };
         const auto loose = rad::ParseJson(R"json({
             "$schema": "https://example.com/applicator",
@@ -549,14 +564,16 @@ TEST(JsonSchemaDialects, CustomSelection)
         ASSERT_FALSE(badTarget);
         EXPECT_EQ(badTarget.error().schemaPath, "/properties/bad/$id");
 
-        options.documents.push_back(
-            MakeJsonDocument(rad::JsonObject{{"$schema", "https://example.com/validation"}},
-                             "https://example.com/defaults"));
+        options.documents.push_back(MakeJsonDocument(
+            rad::JsonObject{{"$schema", "https://example.com/validation"}},
+            "https://example.com/defaults"));
         const auto defaults = rad::JsonSchema::Compile(
-            MakeJsonDocument(rad::JsonObject{{"$schema", "https://example.com/defaults"},
-                                             {"type", "object"},
-                                             {"properties", rad::JsonObject{{"value", false}}}},
-                             rootUri),
+            MakeJsonDocument(
+                rad::JsonObject{
+                    {"$schema", "https://example.com/defaults"},
+                    {"type", "object"},
+                    {"properties", rad::JsonObject{{"value", false}}}},
+                rootUri),
             options);
         ASSERT_TRUE(defaults) << defaults.error().message;
         EXPECT_TRUE(defaults.value().Validate(rad::JsonObject{}));
@@ -596,11 +613,11 @@ TEST(JsonSchemaDialects, CustomCandidateShapes)
                                      : "https://json-schema.org/draft/2020-12/";
         const char* keyword =
             dialect == rad::JsonSchemaDialect::Draft2019_09 ? "items" : "prefixItems";
-        const rad::JsonValue meta =
-            rad::JsonObject{{"$id", "https://example.com/meta"},
-                            {"$schema", base + "schema"},
-                            {"$vocabulary", rad::JsonObject{{base + "vocab/core", true},
-                                                            {base + "vocab/validation", false}}}};
+        const rad::JsonValue meta = rad::JsonObject{
+            {"$id", "https://example.com/meta"},
+            {"$schema", base + "schema"},
+            {"$vocabulary",
+             rad::JsonObject{{base + "vocab/core", true}, {base + "vocab/validation", false}}}};
         const std::string rootUri = "https://example.com/root.json";
         rad::JsonSchemaCompileOptions options;
         options.documents = {
@@ -623,10 +640,11 @@ TEST(JsonSchemaDialects, CustomCandidateShapes)
             rad::JsonSchema::Compile(MakeJsonDocument(schema, rootUri), options);
         ASSERT_FALSE(missingCore);
         EXPECT_EQ(missingCore.error().code, rad::JsonSchemaCompileErrorCode::InvalidSchema);
-        EXPECT_EQ(missingCore.error().schemaPath,
-                  std::string("/") + keyword + "/0/$vocabulary/https:~1~1json-schema.org~1draft~1" +
-                      (dialect == rad::JsonSchemaDialect::Draft2019_09 ? "2019-09" : "2020-12") +
-                      "~1vocab~1core");
+        EXPECT_EQ(
+            missingCore.error().schemaPath,
+            std::string("/") + keyword + "/0/$vocabulary/https:~1~1json-schema.org~1draft~1" +
+                (dialect == rad::JsonSchemaDialect::Draft2019_09 ? "2019-09" : "2020-12") +
+                "~1vocab~1core");
         EXPECT_EQ(missingCore.error().schemaUri, options.documents[0]->Uri());
         if (dialect == rad::JsonSchemaDialect::Draft2020_12)
         {
@@ -655,13 +673,17 @@ TEST(JsonSchemaDialects, CustomResourceProfiles)
         const std::string rootUri = "https://example.com/root.json";
         rad::JsonSchemaCompileOptions options;
         options.documents = {
-            MakeJsonDocument(rad::JsonObject{{"$schema", base + "schema"},
-                                             {"$vocabulary",
-                                              rad::JsonObject{{base + "vocab/core", true},
-                                                              {base + "vocab/applicator", true}}}},
-                             "https://example.com/loose-meta"),
+            MakeJsonDocument(
+                rad::JsonObject{
+                    {"$schema", base + "schema"},
+                    {"$vocabulary",
+                     rad::JsonObject{
+                         {base + "vocab/core", true}, {base + "vocab/applicator", true}}}},
+                "https://example.com/loose-meta"),
         };
-        const auto schema = rad::ParseJson(std::format(R"json({{
+        const auto schema = rad::ParseJson(
+            std::format(
+                R"json({{
             "$schema": "https://example.com/loose-meta",
             "$defs": {{
                 "strict": {{"$id": "strict", "$schema": "{}schema", "type": "integer"}},
@@ -671,12 +693,14 @@ TEST(JsonSchemaDialects, CustomResourceProfiles)
                 "strict": {{"$ref": "strict"}},
                 "loose": {{"$ref": "loose"}}
             }}
-        }})json", base));
+        }})json",
+                base));
         ASSERT_TRUE(schema);
         const auto compiled =
             rad::JsonSchema::Compile(MakeJsonDocument(schema.value(), rootUri), options);
         ASSERT_TRUE(compiled) << compiled.error().schemaPath << ": " << compiled.error().message;
-        EXPECT_TRUE(compiled.value().Validate(rad::JsonObject{{"strict", 1}, {"loose", "ignored"}}));
+        EXPECT_TRUE(
+            compiled.value().Validate(rad::JsonObject{{"strict", 1}, {"loose", "ignored"}}));
         const auto invalid = compiled.value().Validate(rad::JsonObject{{"strict", "invalid"}});
         ASSERT_FALSE(invalid);
         ASSERT_EQ(invalid.errors.size(), 1);
@@ -693,9 +717,9 @@ TEST(JsonSchemaDialects, CustomResourceProfiles)
         EXPECT_EQ(badDeclaration.error().schemaPath, "/properties/strict/$schema");
         EXPECT_EQ(badDeclaration.error().schemaUri, rootUri);
 
-        options.documents.push_back(
-            MakeJsonDocument(rad::JsonObject{{"$schema", base + "schema"}, {"type", "integer"}},
-                             "https://example.com/foreign.json"));
+        options.documents.push_back(MakeJsonDocument(
+            rad::JsonObject{{"$schema", base + "schema"}, {"type", "integer"}},
+            "https://example.com/foreign.json"));
         auto referenced = schema.value();
         referenced.as_object()["$ref"] = "foreign.json";
         const auto external =
@@ -729,11 +753,13 @@ TEST(JsonSchemaDialects, CustomUnevaluatedVocabulary)
             "https://example.com/meta"),
     };
     const auto compiled = rad::JsonSchema::Compile(
-        MakeJsonDocument(rad::JsonObject{{"$schema", "https://example.com/meta"},
-                                         {"properties", rad::JsonObject{{"value", true}}},
-                                         {"prefixItems", rad::JsonArray{true}},
-                                         {"unevaluatedProperties", false},
-                                         {"unevaluatedItems", false}}),
+        MakeJsonDocument(
+            rad::JsonObject{
+                {"$schema", "https://example.com/meta"},
+                {"properties", rad::JsonObject{{"value", true}}},
+                {"prefixItems", rad::JsonArray{true}},
+                {"unevaluatedProperties", false},
+                {"unevaluatedItems", false}}),
         options);
     ASSERT_TRUE(compiled) << compiled.error().message;
     EXPECT_TRUE(compiled.value().Validate(rad::JsonObject{}));
@@ -755,27 +781,28 @@ TEST(JsonSchemaDialects, UnevaluatedResourceProfileAnnotations)
         rad::JsonSchemaCompileOptions options{.dialect = dialect};
         options.documents = {
             MakeJsonDocument(
-                rad::JsonObject{{"$schema", base + "schema"},
-                                 {"$vocabulary",
-                                  rad::JsonObject{{base + "vocab/core", true}}}},
+                rad::JsonObject{
+                    {"$schema", base + "schema"},
+                    {"$vocabulary", rad::JsonObject{{base + "vocab/core", true}}}},
                 "https://example.com/loose-meta"),
             MakeJsonDocument(
                 rad::JsonObject{
                     {"$schema", base + "schema"},
-                    {"allOf", rad::JsonArray{
-                        rad::JsonObject{{"properties", rad::JsonObject{{"known", true}}}}}},
+                    {"allOf", rad::JsonArray{rad::JsonObject{
+                                  {"properties", rad::JsonObject{{"known", true}}}}}},
                     {"unevaluatedProperties", false}},
                 strictUri),
         };
         const auto compiled = rad::JsonSchema::Compile(
             MakeJsonDocument(
-                rad::JsonObject{{"$schema", "https://example.com/loose-meta"},
-                                 {"$ref", strictUri}, {"unevaluatedProperties", false}}),
+                rad::JsonObject{
+                    {"$schema", "https://example.com/loose-meta"},
+                    {"$ref", strictUri},
+                    {"unevaluatedProperties", false}}),
             options);
         ASSERT_TRUE(compiled) << compiled.error().message;
         EXPECT_TRUE(compiled.value().Validate(rad::JsonObject{{"known", 1}}));
-        const auto invalid =
-            compiled.value().Validate(rad::JsonObject{{"known", 1}, {"extra", 2}});
+        const auto invalid = compiled.value().Validate(rad::JsonObject{{"known", 1}, {"extra", 2}});
         ASSERT_FALSE(invalid);
         ASSERT_EQ(invalid.errors.size(), 1);
         EXPECT_EQ(invalid.status, rad::JsonSchemaValidationStatus::Completed);
@@ -796,10 +823,10 @@ TEST(JsonSchemaDialects, CustomDiagnostics)
     EXPECT_EQ(missing.error().schemaPath, "/$schema");
     EXPECT_EQ(missing.error().schemaUri, rootUri);
     options.documents = {
-        MakeJsonDocument(rad::JsonObject{{"$schema", "https://example.com/other"}},
-                         "https://example.com/meta"),
-        MakeJsonDocument(rad::JsonObject{{"$schema", "https://example.com/meta"}},
-                         "https://example.com/other"),
+        MakeJsonDocument(
+            rad::JsonObject{{"$schema", "https://example.com/other"}}, "https://example.com/meta"),
+        MakeJsonDocument(
+            rad::JsonObject{{"$schema", "https://example.com/meta"}}, "https://example.com/other"),
     };
     const auto cyclic = rad::JsonSchema::Compile(MakeJsonDocument(root, rootUri), options);
     ASSERT_FALSE(cyclic);
@@ -810,8 +837,9 @@ TEST(JsonSchemaDialects, CustomDiagnostics)
             rad::JsonObject{
                 {"$schema", "https://json-schema.org/draft/2020-12/schema"},
                 {"$vocabulary",
-                 rad::JsonObject{{"https://json-schema.org/draft/2020-12/vocab/core", true},
-                                 {"urn:example:required", true}}},
+                 rad::JsonObject{
+                     {"https://json-schema.org/draft/2020-12/vocab/core", true},
+                     {"urn:example:required", true}}},
             },
             "https://example.com/meta"),
     };

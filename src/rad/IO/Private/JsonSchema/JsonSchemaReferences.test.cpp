@@ -13,7 +13,11 @@ using rad::test::MakeJsonDocument;
 TEST(JsonSchemaInternalReferences, IndexStringMap)
 {
     const std::string keys[] = {
-        "", "short", std::string(128, 'x'), "/properties/a~1b~0c", "\xc3\xa9\xe7\x8c\xab",
+        "",
+        "short",
+        std::string(128, 'x'),
+        "/properties/a~1b~0c",
+        "\xc3\xa9\xe7\x8c\xab",
         std::string("key\0tail", 8),
     };
     rad::detail::JsonSchemaStringMap<int> index;
@@ -48,9 +52,10 @@ TEST(JsonSchemaInternalReferences, IndexLookup)
     const std::string anchor(80, 'a');
     const std::string uri = "https://example.com/index.json";
     const rad::JsonValue schema = rad::JsonObject{
-        {"$defs", rad::JsonObject{
-            {prefix, rad::JsonObject{{"type", "null"}}},
-            {name, rad::JsonObject{{"$id", "nested"}, {"$dynamicAnchor", anchor}}}}},
+        {"$defs",
+         rad::JsonObject{
+             {prefix, rad::JsonObject{{"type", "null"}}},
+             {name, rad::JsonObject{{"$id", "nested"}, {"$dynamicAnchor", anchor}}}}},
         {"properties", rad::JsonObject{{name, rad::JsonObject{{"$ref", "nested#" + anchor}}}}},
     };
     const std::string rootUri = uri;
@@ -109,8 +114,9 @@ TEST(JsonSchemaInternalReferences, IndexLookup)
     EXPECT_EQ(resolution->value().path, targetPath);
     EXPECT_EQ(resolution->value().dynamicAnchor, "");
     ASSERT_NE(resolution->value().schema, nullptr);
-    EXPECT_EQ(resolution->value().schema,
-              rad::detail::FindJsonSchemaValue(references.Documents(), targetPath));
+    EXPECT_EQ(
+        resolution->value().schema,
+        rad::detail::FindJsonSchemaValue(references.Documents(), targetPath));
     EXPECT_EQ(references.Find(paddedReference), nullptr);
     EXPECT_EQ(references.Find({}), nullptr);
 
@@ -168,8 +174,9 @@ TEST(JsonSchemaInternalReferences, BoundTargetsSurviveMoves)
             ASSERT_TRUE(*resolution);
             const auto& target = resolution->value();
             ASSERT_NE(target.schema, nullptr);
-            EXPECT_EQ(target.schema,
-                      rad::detail::FindJsonSchemaValue(references.Documents(), target.path));
+            EXPECT_EQ(
+                target.schema,
+                rad::detail::FindJsonSchemaValue(references.Documents(), target.path));
             if (index == 0)
             {
                 EXPECT_EQ(target.schema, &references.Documents()[0]->Root());
@@ -191,9 +198,9 @@ TEST(JsonSchemaInternalReferences, BoundTargetsSurviveMoves)
     check(moved);
     EXPECT_EQ(moved.Find("/0/allOf/0/$ref")->value().schema, root);
 
-    auto replacement =
-        References::Compile(MakeJsonDocument(rad::JsonObject{{"$ref", "#"}}, rootUri),
-                            options.dialect, options.maxCompilationDepth, options);
+    auto replacement = References::Compile(
+        MakeJsonDocument(rad::JsonObject{{"$ref", "#"}}, rootUri), options.dialect,
+        options.maxCompilationDepth, options);
     ASSERT_TRUE(replacement);
     replacement.value() = std::move(moved);
     check(replacement.value());
@@ -227,8 +234,8 @@ TEST(JsonSchemaInternalReferences, IndexProfileErrors)
         const auto descendant = path + "/properties/child";
         const auto padded = descendant + "/not-part-of-the-view";
         EXPECT_EQ(references.ProfileError(descendant), error);
-        EXPECT_EQ(references.ProfileError(
-                      std::string_view(padded).substr(0, descendant.size())), error);
+        EXPECT_EQ(
+            references.ProfileError(std::string_view(padded).substr(0, descendant.size())), error);
         EXPECT_EQ(references.ProfileError(path + "-other/properties/child"), nullptr);
         EXPECT_EQ(references.ProfileError(path.substr(0, path.find('\0'))), nullptr);
         EXPECT_EQ(references.ProfileError("/0"), nullptr);

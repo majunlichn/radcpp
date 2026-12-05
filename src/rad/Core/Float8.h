@@ -319,56 +319,56 @@ template <std::floating_point F, detail::Float8Type T>
 }
 
 template <detail::Float8Type T, std::integral I>
-    requires(!std::same_as<std::remove_cv_t<I>, bool>)
+    requires (!std::same_as<std::remove_cv_t<I>, bool>)
 [[nodiscard]] constexpr T operator+(T lhs, I rhs) noexcept
 {
     return lhs + T{static_cast<float>(rhs)};
 }
 
 template <detail::Float8Type T, std::integral I>
-    requires(!std::same_as<std::remove_cv_t<I>, bool>)
+    requires (!std::same_as<std::remove_cv_t<I>, bool>)
 [[nodiscard]] constexpr T operator-(T lhs, I rhs) noexcept
 {
     return lhs - T{static_cast<float>(rhs)};
 }
 
 template <detail::Float8Type T, std::integral I>
-    requires(!std::same_as<std::remove_cv_t<I>, bool>)
+    requires (!std::same_as<std::remove_cv_t<I>, bool>)
 [[nodiscard]] constexpr T operator*(T lhs, I rhs) noexcept
 {
     return lhs * T{static_cast<float>(rhs)};
 }
 
 template <detail::Float8Type T, std::integral I>
-    requires(!std::same_as<std::remove_cv_t<I>, bool>)
+    requires (!std::same_as<std::remove_cv_t<I>, bool>)
 [[nodiscard]] constexpr T operator/(T lhs, I rhs) noexcept
 {
     return lhs / T{static_cast<float>(rhs)};
 }
 
 template <std::integral I, detail::Float8Type T>
-    requires(!std::same_as<std::remove_cv_t<I>, bool>)
+    requires (!std::same_as<std::remove_cv_t<I>, bool>)
 [[nodiscard]] constexpr T operator+(I lhs, T rhs) noexcept
 {
     return T{static_cast<float>(lhs)} + rhs;
 }
 
 template <std::integral I, detail::Float8Type T>
-    requires(!std::same_as<std::remove_cv_t<I>, bool>)
+    requires (!std::same_as<std::remove_cv_t<I>, bool>)
 [[nodiscard]] constexpr T operator-(I lhs, T rhs) noexcept
 {
     return T{static_cast<float>(lhs)} - rhs;
 }
 
 template <std::integral I, detail::Float8Type T>
-    requires(!std::same_as<std::remove_cv_t<I>, bool>)
+    requires (!std::same_as<std::remove_cv_t<I>, bool>)
 [[nodiscard]] constexpr T operator*(I lhs, T rhs) noexcept
 {
     return T{static_cast<float>(lhs)} * rhs;
 }
 
 template <std::integral I, detail::Float8Type T>
-    requires(!std::same_as<std::remove_cv_t<I>, bool>)
+    requires (!std::same_as<std::remove_cv_t<I>, bool>)
 [[nodiscard]] constexpr T operator/(I lhs, T rhs) noexcept
 {
     return T{static_cast<float>(lhs)} / rhs;
@@ -448,7 +448,7 @@ public:
     {
         return rad::Float8E4M3::FromBits(0x01);
     }
-};
+}; // class numeric_limits<rad::Float8E4M3>
 
 template <>
 class numeric_limits<rad::Float8E5M2>
@@ -519,6 +519,6 @@ public:
     {
         return rad::Float8E5M2::FromBits(0x01);
     }
-};
+}; // class numeric_limits<rad::Float8E5M2>
 
 } // namespace std

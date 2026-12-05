@@ -22,7 +22,7 @@ namespace rad
 
 template <typename T, int Size>
     requires std::is_trivially_copyable_v<T> && (Size > 0) &&
-             (sizeof(Eigen::Matrix<T, Size, 1>) == static_cast<std::size_t>(Size) * sizeof(T))
+                 (sizeof(Eigen::Matrix<T, Size, 1>) == static_cast<std::size_t>(Size) * sizeof(T))
 using VectorN = Eigen::Matrix<T, Size, 1>;
 
 template <typename T>
@@ -142,8 +142,8 @@ template <FloatingPointVector Derived>
 
 template <FloatingPointVector YDerived, FloatingPointVector XDerived>
     requires std::same_as<typename YDerived::Scalar, typename XDerived::Scalar>
-[[nodiscard]] typename YDerived::PlainObject Atan2(const Eigen::MatrixBase<YDerived>& y,
-                                                   const Eigen::MatrixBase<XDerived>& x)
+[[nodiscard]] typename YDerived::PlainObject Atan2(
+    const Eigen::MatrixBase<YDerived>& y, const Eigen::MatrixBase<XDerived>& x)
 {
     return y.array().atan2(x.array()).matrix();
 }
@@ -190,8 +190,9 @@ template <FloatingPointVector Derived>
 
 template <FloatingPointVector BaseDerived, FloatingPointVector ExponentDerived>
     requires std::same_as<typename BaseDerived::Scalar, typename ExponentDerived::Scalar>
-[[nodiscard]] typename BaseDerived::PlainObject Pow(const Eigen::MatrixBase<BaseDerived>& bases,
-                                                    const Eigen::MatrixBase<ExponentDerived>& exponents)
+[[nodiscard]] typename BaseDerived::PlainObject Pow(
+    const Eigen::MatrixBase<BaseDerived>& bases,
+    const Eigen::MatrixBase<ExponentDerived>& exponents)
 {
     return bases.array().pow(exponents.array()).matrix();
 }
@@ -293,23 +294,23 @@ template <FloatingPointVector Derived>
 
 template <FloatingPointVector XDerived, FloatingPointVector YDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar>
-[[nodiscard]] typename XDerived::PlainObject Mod(const Eigen::MatrixBase<XDerived>& x,
-                                                 const Eigen::MatrixBase<YDerived>& y)
+[[nodiscard]] typename XDerived::PlainObject Mod(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y)
 {
     return (x.array() - y.array() * (x.array() / y.array()).floor()).matrix();
 }
 
 template <FloatingPointVector Derived>
-[[nodiscard]] typename Derived::PlainObject Mod(const Eigen::MatrixBase<Derived>& x,
-                                                typename Derived::Scalar y)
+[[nodiscard]] typename Derived::PlainObject Mod(
+    const Eigen::MatrixBase<Derived>& x, typename Derived::Scalar y)
 {
     return (x.array() - y * (x.array() / y).floor()).matrix();
 }
 
 template <FloatingPointVector Derived, FloatingPointVector IntegralDerived>
     requires std::same_as<typename Derived::Scalar, typename IntegralDerived::Scalar>
-[[nodiscard]] typename Derived::PlainObject Modf(const Eigen::MatrixBase<Derived>& values,
-                                                 Eigen::MatrixBase<IntegralDerived>& integralParts)
+[[nodiscard]] typename Derived::PlainObject Modf(
+    const Eigen::MatrixBase<Derived>& values, Eigen::MatrixBase<IntegralDerived>& integralParts)
 {
     assert(values.size() == integralParts.size());
     typename Derived::PlainObject fractions(values.rows(), values.cols());
@@ -324,30 +325,30 @@ template <FloatingPointVector Derived, FloatingPointVector IntegralDerived>
 
 template <ArithmeticVector XDerived, ArithmeticVector YDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar>
-[[nodiscard]] typename XDerived::PlainObject Min(const Eigen::MatrixBase<XDerived>& x,
-                                                 const Eigen::MatrixBase<YDerived>& y)
+[[nodiscard]] typename XDerived::PlainObject Min(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y)
 {
     return x.cwiseMin(y);
 }
 
 template <ArithmeticVector Derived>
-[[nodiscard]] typename Derived::PlainObject Min(const Eigen::MatrixBase<Derived>& x,
-                                                typename Derived::Scalar y)
+[[nodiscard]] typename Derived::PlainObject Min(
+    const Eigen::MatrixBase<Derived>& x, typename Derived::Scalar y)
 {
     return x.cwiseMin(y);
 }
 
 template <ArithmeticVector XDerived, ArithmeticVector YDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar>
-[[nodiscard]] typename XDerived::PlainObject Max(const Eigen::MatrixBase<XDerived>& x,
-                                                 const Eigen::MatrixBase<YDerived>& y)
+[[nodiscard]] typename XDerived::PlainObject Max(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y)
 {
     return x.cwiseMax(y);
 }
 
 template <ArithmeticVector Derived>
-[[nodiscard]] typename Derived::PlainObject Max(const Eigen::MatrixBase<Derived>& x,
-                                                typename Derived::Scalar y)
+[[nodiscard]] typename Derived::PlainObject Max(
+    const Eigen::MatrixBase<Derived>& x, typename Derived::Scalar y)
 {
     return x.cwiseMax(y);
 }
@@ -396,11 +397,12 @@ template <ColVectorType Derived, typename Indices>
              std::ranges::sized_range<const Indices> &&
              std::integral<std::ranges::range_value_t<const Indices>> &&
              (!std::same_as<std::ranges::range_value_t<const Indices>, bool>)
-[[nodiscard]] typename Derived::PlainObject Permute(const Eigen::MatrixBase<Derived>& values,
-                                                   const Indices& perm)
+[[nodiscard]] typename Derived::PlainObject Permute(
+    const Eigen::MatrixBase<Derived>& values, const Indices& perm)
 {
-    assert(static_cast<std::uintmax_t>(std::ranges::size(perm)) ==
-           static_cast<std::uintmax_t>(values.size()));
+    assert(
+        static_cast<std::uintmax_t>(std::ranges::size(perm)) ==
+        static_cast<std::uintmax_t>(values.size()));
     const std::span indices(std::ranges::data(perm), std::ranges::size(perm));
     return typename Derived::PlainObject(values(indices));
 }
@@ -408,39 +410,39 @@ template <ColVectorType Derived, typename Indices>
 template <ArithmeticVector XDerived, ArithmeticVector MinDerived, ArithmeticVector MaxDerived>
     requires std::same_as<typename XDerived::Scalar, typename MinDerived::Scalar> &&
              std::same_as<typename XDerived::Scalar, typename MaxDerived::Scalar>
-[[nodiscard]] typename XDerived::PlainObject Clamp(const Eigen::MatrixBase<XDerived>& x,
-                                                   const Eigen::MatrixBase<MinDerived>& minimum,
-                                                   const Eigen::MatrixBase<MaxDerived>& maximum)
+[[nodiscard]] typename XDerived::PlainObject Clamp(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<MinDerived>& minimum,
+    const Eigen::MatrixBase<MaxDerived>& maximum)
 {
     assert((minimum.array() <= maximum.array()).all());
     return x.cwiseMax(minimum).cwiseMin(maximum);
 }
 
 template <ArithmeticVector Derived>
-[[nodiscard]] typename Derived::PlainObject Clamp(const Eigen::MatrixBase<Derived>& x,
-                                                  typename Derived::Scalar minimum,
-                                                  typename Derived::Scalar maximum)
+[[nodiscard]] typename Derived::PlainObject Clamp(
+    const Eigen::MatrixBase<Derived>& x, typename Derived::Scalar minimum,
+    typename Derived::Scalar maximum)
 {
     assert(minimum <= maximum);
     return x.cwiseMax(minimum).cwiseMin(maximum);
 }
 
-template <FloatingPointVector FromDerived, FloatingPointVector ToDerived,
-          FloatingPointVector TDerived>
+template <
+    FloatingPointVector FromDerived, FloatingPointVector ToDerived, FloatingPointVector TDerived>
     requires std::same_as<typename FromDerived::Scalar, typename ToDerived::Scalar> &&
              std::same_as<typename FromDerived::Scalar, typename TDerived::Scalar>
-[[nodiscard]] typename FromDerived::PlainObject Lerp(const Eigen::MatrixBase<FromDerived>& from,
-                                                    const Eigen::MatrixBase<ToDerived>& to,
-                                                    const Eigen::MatrixBase<TDerived>& t)
+[[nodiscard]] typename FromDerived::PlainObject Lerp(
+    const Eigen::MatrixBase<FromDerived>& from, const Eigen::MatrixBase<ToDerived>& to,
+    const Eigen::MatrixBase<TDerived>& t)
 {
     return (from.array() + t.array() * (to.array() - from.array())).matrix();
 }
 
 template <FloatingPointVector FromDerived, FloatingPointVector ToDerived>
     requires std::same_as<typename FromDerived::Scalar, typename ToDerived::Scalar>
-[[nodiscard]] typename FromDerived::PlainObject Lerp(const Eigen::MatrixBase<FromDerived>& from,
-                                                    const Eigen::MatrixBase<ToDerived>& to,
-                                                    typename FromDerived::Scalar t)
+[[nodiscard]] typename FromDerived::PlainObject Lerp(
+    const Eigen::MatrixBase<FromDerived>& from, const Eigen::MatrixBase<ToDerived>& to,
+    typename FromDerived::Scalar t)
 {
     return from + t * (to - from);
 }
@@ -448,26 +450,26 @@ template <FloatingPointVector FromDerived, FloatingPointVector ToDerived>
 template <FloatingPointVector XDerived, FloatingPointVector YDerived, FloatingPointVector TDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar> &&
              std::same_as<typename XDerived::Scalar, typename TDerived::Scalar>
-[[nodiscard]] typename XDerived::PlainObject Mix(const Eigen::MatrixBase<XDerived>& x,
-                                                 const Eigen::MatrixBase<YDerived>& y,
-                                                 const Eigen::MatrixBase<TDerived>& t)
+[[nodiscard]] typename XDerived::PlainObject Mix(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y,
+    const Eigen::MatrixBase<TDerived>& t)
 {
     return Lerp(x, y, t);
 }
 
 template <FloatingPointVector XDerived, FloatingPointVector YDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar>
-[[nodiscard]] typename XDerived::PlainObject Mix(const Eigen::MatrixBase<XDerived>& x,
-                                                 const Eigen::MatrixBase<YDerived>& y,
-                                                 typename XDerived::Scalar t)
+[[nodiscard]] typename XDerived::PlainObject Mix(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y,
+    typename XDerived::Scalar t)
 {
     return Lerp(x, y, t);
 }
 
 template <FloatingPointVector EdgeDerived, FloatingPointVector XDerived>
     requires std::same_as<typename EdgeDerived::Scalar, typename XDerived::Scalar>
-[[nodiscard]] typename XDerived::PlainObject Step(const Eigen::MatrixBase<EdgeDerived>& edge,
-                                                  const Eigen::MatrixBase<XDerived>& x)
+[[nodiscard]] typename XDerived::PlainObject Step(
+    const Eigen::MatrixBase<EdgeDerived>& edge, const Eigen::MatrixBase<XDerived>& x)
 {
     using Scalar = typename XDerived::Scalar;
     assert(edge.size() == x.size());
@@ -480,21 +482,20 @@ template <FloatingPointVector EdgeDerived, FloatingPointVector XDerived>
 }
 
 template <FloatingPointVector Derived>
-[[nodiscard]] typename Derived::PlainObject Step(typename Derived::Scalar edge,
-                                                 const Eigen::MatrixBase<Derived>& x)
+[[nodiscard]] typename Derived::PlainObject Step(
+    typename Derived::Scalar edge, const Eigen::MatrixBase<Derived>& x)
 {
     using Scalar = typename Derived::Scalar;
-    return x.unaryExpr(
-        [edge](Scalar value) { return value < edge ? Scalar{0} : Scalar{1}; });
+    return x.unaryExpr([edge](Scalar value) { return value < edge ? Scalar{0} : Scalar{1}; });
 }
 
-template <FloatingPointVector Edge0Derived, FloatingPointVector Edge1Derived,
-          FloatingPointVector XDerived>
+template <
+    FloatingPointVector Edge0Derived, FloatingPointVector Edge1Derived,
+    FloatingPointVector XDerived>
     requires std::same_as<typename Edge0Derived::Scalar, typename Edge1Derived::Scalar> &&
              std::same_as<typename Edge0Derived::Scalar, typename XDerived::Scalar>
 [[nodiscard]] typename XDerived::PlainObject SmoothStep(
-    const Eigen::MatrixBase<Edge0Derived>& edge0,
-    const Eigen::MatrixBase<Edge1Derived>& edge1,
+    const Eigen::MatrixBase<Edge0Derived>& edge0, const Eigen::MatrixBase<Edge1Derived>& edge1,
     const Eigen::MatrixBase<XDerived>& x)
 {
     assert((edge0.array() < edge1.array()).all());
@@ -506,9 +507,9 @@ template <FloatingPointVector Edge0Derived, FloatingPointVector Edge1Derived,
 }
 
 template <FloatingPointVector Derived>
-[[nodiscard]] typename Derived::PlainObject SmoothStep(typename Derived::Scalar edge0,
-                                                        typename Derived::Scalar edge1,
-                                                        const Eigen::MatrixBase<Derived>& x)
+[[nodiscard]] typename Derived::PlainObject SmoothStep(
+    typename Derived::Scalar edge0, typename Derived::Scalar edge1,
+    const Eigen::MatrixBase<Derived>& x)
 {
     assert(edge0 < edge1);
     using Scalar = typename Derived::Scalar;
@@ -528,13 +529,12 @@ template <FloatingPointVector Derived>
     return values.array().isInf().matrix();
 }
 
-template <FloatingPointVector ADerived, FloatingPointVector BDerived,
-          FloatingPointVector CDerived>
+template <FloatingPointVector ADerived, FloatingPointVector BDerived, FloatingPointVector CDerived>
     requires std::same_as<typename ADerived::Scalar, typename BDerived::Scalar> &&
              std::same_as<typename ADerived::Scalar, typename CDerived::Scalar>
-[[nodiscard]] typename ADerived::PlainObject Fma(const Eigen::MatrixBase<ADerived>& a,
-                                                 const Eigen::MatrixBase<BDerived>& b,
-                                                 const Eigen::MatrixBase<CDerived>& c)
+[[nodiscard]] typename ADerived::PlainObject Fma(
+    const Eigen::MatrixBase<ADerived>& a, const Eigen::MatrixBase<BDerived>& b,
+    const Eigen::MatrixBase<CDerived>& c)
 {
     assert((a.size() == b.size()) && (a.size() == c.size()));
     typename ADerived::PlainObject result(a.rows(), a.cols());
@@ -546,8 +546,8 @@ template <FloatingPointVector ADerived, FloatingPointVector BDerived,
 }
 
 template <FloatingPointVector Derived, Sint32Vector ExponentDerived>
-[[nodiscard]] typename Derived::PlainObject Frexp(const Eigen::MatrixBase<Derived>& values,
-                                                  Eigen::MatrixBase<ExponentDerived>& exponents)
+[[nodiscard]] typename Derived::PlainObject Frexp(
+    const Eigen::MatrixBase<Derived>& values, Eigen::MatrixBase<ExponentDerived>& exponents)
 {
     assert(values.size() == exponents.size());
     typename Derived::PlainObject significands(values.rows(), values.cols());
@@ -561,8 +561,8 @@ template <FloatingPointVector Derived, Sint32Vector ExponentDerived>
 }
 
 template <FloatingPointVector Derived, Sint32Vector ExponentDerived>
-[[nodiscard]] typename Derived::PlainObject Ldexp(const Eigen::MatrixBase<Derived>& values,
-                                                  const Eigen::MatrixBase<ExponentDerived>& exponents)
+[[nodiscard]] typename Derived::PlainObject Ldexp(
+    const Eigen::MatrixBase<Derived>& values, const Eigen::MatrixBase<ExponentDerived>& exponents)
 {
     assert(values.size() == exponents.size());
     typename Derived::PlainObject result(values.rows(), values.cols());
@@ -591,8 +591,8 @@ template <FloatingPointVector Derived>
 
 template <FloatingPointVector P0Derived, FloatingPointVector P1Derived>
     requires std::same_as<typename P0Derived::Scalar, typename P1Derived::Scalar>
-[[nodiscard]] typename P0Derived::Scalar Distance(const Eigen::MatrixBase<P0Derived>& p0,
-                                                  const Eigen::MatrixBase<P1Derived>& p1)
+[[nodiscard]] typename P0Derived::Scalar Distance(
+    const Eigen::MatrixBase<P0Derived>& p0, const Eigen::MatrixBase<P1Derived>& p1)
 {
     assert(p0.size() == p1.size());
     return (p0 - p1).norm();
@@ -600,8 +600,8 @@ template <FloatingPointVector P0Derived, FloatingPointVector P1Derived>
 
 template <FloatingPointVector P0Derived, FloatingPointVector P1Derived>
     requires std::same_as<typename P0Derived::Scalar, typename P1Derived::Scalar>
-[[nodiscard]] typename P0Derived::Scalar DistanceSquared(const Eigen::MatrixBase<P0Derived>& p0,
-                                                       const Eigen::MatrixBase<P1Derived>& p1)
+[[nodiscard]] typename P0Derived::Scalar DistanceSquared(
+    const Eigen::MatrixBase<P0Derived>& p0, const Eigen::MatrixBase<P1Derived>& p1)
 {
     assert(p0.size() == p1.size());
     return (p0 - p1).squaredNorm();
@@ -609,8 +609,8 @@ template <FloatingPointVector P0Derived, FloatingPointVector P1Derived>
 
 template <FloatingPointVector XDerived, FloatingPointVector YDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar>
-[[nodiscard]] typename XDerived::Scalar Dot(const Eigen::MatrixBase<XDerived>& x,
-                                            const Eigen::MatrixBase<YDerived>& y)
+[[nodiscard]] typename XDerived::Scalar Dot(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y)
 {
     assert(x.size() == y.size());
     return x.dot(y);
@@ -619,8 +619,8 @@ template <FloatingPointVector XDerived, FloatingPointVector YDerived>
 template <FloatingPointVector XDerived, FloatingPointVector YDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar> &&
              (XDerived::SizeAtCompileTime == 3) && (YDerived::SizeAtCompileTime == 3)
-[[nodiscard]] typename XDerived::PlainObject Cross(const Eigen::MatrixBase<XDerived>& x,
-                                                   const Eigen::MatrixBase<YDerived>& y)
+[[nodiscard]] typename XDerived::PlainObject Cross(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y)
 {
     typename XDerived::PlainObject result;
     result(0) = x(1) * y(2) - x(2) * y(1);
@@ -636,13 +636,13 @@ template <FloatingPointVector Derived>
     return value.normalized();
 }
 
-template <FloatingPointVector NDerived, FloatingPointVector IDerived,
-          FloatingPointVector NrefDerived>
+template <
+    FloatingPointVector NDerived, FloatingPointVector IDerived, FloatingPointVector NrefDerived>
     requires std::same_as<typename NDerived::Scalar, typename IDerived::Scalar> &&
              std::same_as<typename NDerived::Scalar, typename NrefDerived::Scalar>
-[[nodiscard]] typename NDerived::PlainObject FaceForward(const Eigen::MatrixBase<NDerived>& normal,
-                                                         const Eigen::MatrixBase<IDerived>& incident,
-                                                         const Eigen::MatrixBase<NrefDerived>& referenceNormal)
+[[nodiscard]] typename NDerived::PlainObject FaceForward(
+    const Eigen::MatrixBase<NDerived>& normal, const Eigen::MatrixBase<IDerived>& incident,
+    const Eigen::MatrixBase<NrefDerived>& referenceNormal)
 {
     assert((normal.size() == incident.size()) && (normal.size() == referenceNormal.size()));
     return referenceNormal.dot(incident) < typename NDerived::Scalar{0}
@@ -653,8 +653,8 @@ template <FloatingPointVector NDerived, FloatingPointVector IDerived,
 // The normal must be a unit vector.
 template <FloatingPointVector IDerived, FloatingPointVector NDerived>
     requires std::same_as<typename IDerived::Scalar, typename NDerived::Scalar>
-[[nodiscard]] typename IDerived::PlainObject Reflect(const Eigen::MatrixBase<IDerived>& incident,
-                                                     const Eigen::MatrixBase<NDerived>& normal)
+[[nodiscard]] typename IDerived::PlainObject Reflect(
+    const Eigen::MatrixBase<IDerived>& incident, const Eigen::MatrixBase<NDerived>& normal)
 {
     assert(incident.size() == normal.size());
     using Scalar = typename IDerived::Scalar;
@@ -664,9 +664,9 @@ template <FloatingPointVector IDerived, FloatingPointVector NDerived>
 // Incident and normal must be unit vectors; eta is the incident/transmitted refractive index ratio.
 template <FloatingPointVector IDerived, FloatingPointVector NDerived>
     requires std::same_as<typename IDerived::Scalar, typename NDerived::Scalar>
-[[nodiscard]] typename IDerived::PlainObject Refract(const Eigen::MatrixBase<IDerived>& incident,
-                                                     const Eigen::MatrixBase<NDerived>& normal,
-                                                     typename IDerived::Scalar eta)
+[[nodiscard]] typename IDerived::PlainObject Refract(
+    const Eigen::MatrixBase<IDerived>& incident, const Eigen::MatrixBase<NDerived>& normal,
+    typename IDerived::Scalar eta)
 {
     assert(incident.size() == normal.size());
     using Scalar = typename IDerived::Scalar;
@@ -685,8 +685,8 @@ template <FloatingPointVector IDerived, FloatingPointVector NDerived>
 
 template <ArithmeticVector XDerived, ArithmeticVector YDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar>
-[[nodiscard]] BoolMask<XDerived> LessThan(const Eigen::MatrixBase<XDerived>& x,
-                                             const Eigen::MatrixBase<YDerived>& y)
+[[nodiscard]] BoolMask<XDerived> LessThan(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y)
 {
     assert(x.size() == y.size());
     return (x.array() < y.array()).matrix();
@@ -694,8 +694,8 @@ template <ArithmeticVector XDerived, ArithmeticVector YDerived>
 
 template <ArithmeticVector XDerived, ArithmeticVector YDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar>
-[[nodiscard]] BoolMask<XDerived> LessThanEqual(const Eigen::MatrixBase<XDerived>& x,
-                                                  const Eigen::MatrixBase<YDerived>& y)
+[[nodiscard]] BoolMask<XDerived> LessThanEqual(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y)
 {
     assert(x.size() == y.size());
     return (x.array() <= y.array()).matrix();
@@ -703,8 +703,8 @@ template <ArithmeticVector XDerived, ArithmeticVector YDerived>
 
 template <ArithmeticVector XDerived, ArithmeticVector YDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar>
-[[nodiscard]] BoolMask<XDerived> GreaterThan(const Eigen::MatrixBase<XDerived>& x,
-                                                const Eigen::MatrixBase<YDerived>& y)
+[[nodiscard]] BoolMask<XDerived> GreaterThan(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y)
 {
     assert(x.size() == y.size());
     return (x.array() > y.array()).matrix();
@@ -712,8 +712,8 @@ template <ArithmeticVector XDerived, ArithmeticVector YDerived>
 
 template <ArithmeticVector XDerived, ArithmeticVector YDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar>
-[[nodiscard]] BoolMask<XDerived> GreaterThanEqual(const Eigen::MatrixBase<XDerived>& x,
-                                                     const Eigen::MatrixBase<YDerived>& y)
+[[nodiscard]] BoolMask<XDerived> GreaterThanEqual(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y)
 {
     assert(x.size() == y.size());
     return (x.array() >= y.array()).matrix();
@@ -721,8 +721,8 @@ template <ArithmeticVector XDerived, ArithmeticVector YDerived>
 
 template <EqualityComparableVector XDerived, EqualityComparableVector YDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar>
-[[nodiscard]] BoolMask<XDerived> Equal(const Eigen::MatrixBase<XDerived>& x,
-                                           const Eigen::MatrixBase<YDerived>& y)
+[[nodiscard]] BoolMask<XDerived> Equal(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y)
 {
     assert(x.size() == y.size());
     return (x.array() == y.array()).matrix();
@@ -730,8 +730,8 @@ template <EqualityComparableVector XDerived, EqualityComparableVector YDerived>
 
 template <EqualityComparableVector XDerived, EqualityComparableVector YDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar>
-[[nodiscard]] BoolMask<XDerived> NotEqual(const Eigen::MatrixBase<XDerived>& x,
-                                              const Eigen::MatrixBase<YDerived>& y)
+[[nodiscard]] BoolMask<XDerived> NotEqual(
+    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y)
 {
     assert(x.size() == y.size());
     return (x.array() != y.array()).matrix();
@@ -819,9 +819,7 @@ template <typename Derived>
 {
     const auto x = std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(packed));
     const auto y = std::bit_cast<std::int16_t>(static_cast<std::uint16_t>(packed >> 16));
-    return Vector2<float>{
-        DequantizeSnorm<std::int16_t>(x),
-        DequantizeSnorm<std::int16_t>(y)};
+    return Vector2<float>{DequantizeSnorm<std::int16_t>(x), DequantizeSnorm<std::int16_t>(y)};
 }
 
 [[nodiscard]] inline Vector4<float> UnpackUnorm4x8(std::uint32_t packed) noexcept
@@ -829,8 +827,7 @@ template <typename Derived>
     Vector4<float> result;
     for (Eigen::Index i = 0; i < 4; ++i)
     {
-        result(i) =
-            DequantizeUnorm<std::uint8_t>(static_cast<std::uint8_t>(packed >> (i * 8)));
+        result(i) = DequantizeUnorm<std::uint8_t>(static_cast<std::uint8_t>(packed >> (i * 8)));
     }
     return result;
 }
@@ -878,8 +875,7 @@ template <typename Derived>
 {
     const std::uint64_t bits = std::bit_cast<std::uint64_t>(value);
     return Vector2<std::uint32_t>{
-        static_cast<std::uint32_t>(bits),
-        static_cast<std::uint32_t>(bits >> 32)};
+        static_cast<std::uint32_t>(bits), static_cast<std::uint32_t>(bits >> 32)};
 }
 
 } // namespace rad

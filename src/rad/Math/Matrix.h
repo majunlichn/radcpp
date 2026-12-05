@@ -20,7 +20,7 @@ namespace rad
 
 template <typename T, int M, int N>
     requires std::is_trivially_copyable_v<T> && (M > 0) && (N > 0) &&
-             (sizeof(Eigen::Matrix<T, M, N>) == static_cast<std::size_t>(M) * N * sizeof(T))
+                 (sizeof(Eigen::Matrix<T, M, N>) == static_cast<std::size_t>(M) * N * sizeof(T))
 using MatrixMxN = Eigen::Matrix<T, M, N>;
 
 template <typename T>
@@ -110,8 +110,8 @@ concept SquareMatrix =
     MatrixExpression<Derived> && (Derived::RowsAtCompileTime == Derived::ColsAtCompileTime);
 
 template <typename Derived>
-using TransposedMatrix = Eigen::Matrix<typename Derived::Scalar, Derived::ColsAtCompileTime,
-                                       Derived::RowsAtCompileTime>;
+using TransposedMatrix =
+    Eigen::Matrix<typename Derived::Scalar, Derived::ColsAtCompileTime, Derived::RowsAtCompileTime>;
 
 template <ArithmeticMatrix LhsDerived, ArithmeticMatrix RhsDerived>
     requires std::same_as<typename LhsDerived::Scalar, typename RhsDerived::Scalar> &&
@@ -121,9 +121,8 @@ template <ArithmeticMatrix LhsDerived, ArithmeticMatrix RhsDerived>
              (LhsDerived::ColsAtCompileTime == Eigen::Dynamic ||
               RhsDerived::ColsAtCompileTime == Eigen::Dynamic ||
               LhsDerived::ColsAtCompileTime == RhsDerived::ColsAtCompileTime)
-[[nodiscard]] typename LhsDerived::PlainObject
-HadamardProduct(const Eigen::MatrixBase<LhsDerived>& lhs,
-                const Eigen::MatrixBase<RhsDerived>& rhs)
+[[nodiscard]] typename LhsDerived::PlainObject HadamardProduct(
+    const Eigen::MatrixBase<LhsDerived>& lhs, const Eigen::MatrixBase<RhsDerived>& rhs)
 {
     assert(lhs.rows() == rhs.rows());
     assert(lhs.cols() == rhs.cols());
@@ -132,8 +131,8 @@ HadamardProduct(const Eigen::MatrixBase<LhsDerived>& lhs,
 
 template <ArithmeticVector LhsDerived, ArithmeticVector RhsDerived>
     requires std::same_as<typename LhsDerived::Scalar, typename RhsDerived::Scalar>
-[[nodiscard]] Eigen::Matrix<typename LhsDerived::Scalar, LhsDerived::SizeAtCompileTime,
-                            RhsDerived::SizeAtCompileTime>
+[[nodiscard]] Eigen::Matrix<
+    typename LhsDerived::Scalar, LhsDerived::SizeAtCompileTime, RhsDerived::SizeAtCompileTime>
 OuterProduct(const Eigen::MatrixBase<LhsDerived>& lhs, const Eigen::MatrixBase<RhsDerived>& rhs)
 {
     return lhs.derived() * rhs.derived().transpose();
@@ -175,16 +174,15 @@ template <FloatingPointMatrix MatrixDerived, FloatingPointVector VectorDerived>
     requires SquareMatrix<MatrixDerived> && (MatrixDerived::RowsAtCompileTime >= 3) &&
              (MatrixDerived::RowsAtCompileTime == VectorDerived::SizeAtCompileTime + 1) &&
              std::same_as<typename MatrixDerived::Scalar, typename VectorDerived::Scalar>
-[[nodiscard]] typename MatrixDerived::PlainObject
-Translate(const Eigen::MatrixBase<MatrixDerived>& matrix,
-          const Eigen::MatrixBase<VectorDerived>& translation)
+[[nodiscard]] typename MatrixDerived::PlainObject Translate(
+    const Eigen::MatrixBase<MatrixDerived>& matrix,
+    const Eigen::MatrixBase<VectorDerived>& translation)
 {
     using Scalar = typename MatrixDerived::Scalar;
     constexpr int dim = MatrixDerived::RowsAtCompileTime - 1;
-    return matrix *
-           Eigen::Transform<Scalar, dim, Eigen::Isometry>(
-               Eigen::Translation<Scalar, dim>(translation.derived().eval()))
-               .matrix();
+    return matrix * Eigen::Transform<Scalar, dim, Eigen::Isometry>(
+                        Eigen::Translation<Scalar, dim>(translation.derived().eval()))
+                        .matrix();
 }
 
 // Returns matrix * R where R is the in-plane 2D rotation by `angle` radians,
@@ -192,8 +190,8 @@ Translate(const Eigen::MatrixBase<MatrixDerived>& matrix,
 // dimension D >= 2 (in 3D this is a rotation about the Z axis).
 template <FloatingPointMatrix MatrixDerived>
     requires SquareMatrix<MatrixDerived> && (MatrixDerived::RowsAtCompileTime >= 3)
-[[nodiscard]] typename MatrixDerived::PlainObject
-Rotate(const Eigen::MatrixBase<MatrixDerived>& matrix, typename MatrixDerived::Scalar angle)
+[[nodiscard]] typename MatrixDerived::PlainObject Rotate(
+    const Eigen::MatrixBase<MatrixDerived>& matrix, typename MatrixDerived::Scalar angle)
 {
     using Scalar = typename MatrixDerived::Scalar;
     constexpr int dim = MatrixDerived::RowsAtCompileTime - 1;
@@ -210,9 +208,9 @@ template <FloatingPointMatrix MatrixDerived, FloatingPointVector VectorDerived>
     requires SquareMatrix<MatrixDerived> && (MatrixDerived::RowsAtCompileTime == 4) &&
              VectorOfSize<VectorDerived, 3> &&
              std::same_as<typename MatrixDerived::Scalar, typename VectorDerived::Scalar>
-[[nodiscard]] typename MatrixDerived::PlainObject
-Rotate(const Eigen::MatrixBase<MatrixDerived>& matrix, typename MatrixDerived::Scalar angle,
-       const Eigen::MatrixBase<VectorDerived>& axis)
+[[nodiscard]] typename MatrixDerived::PlainObject Rotate(
+    const Eigen::MatrixBase<MatrixDerived>& matrix, typename MatrixDerived::Scalar angle,
+    const Eigen::MatrixBase<VectorDerived>& axis)
 {
     using Scalar = typename MatrixDerived::Scalar;
     if (axis.isZero())
@@ -231,14 +229,12 @@ template <FloatingPointMatrix MatrixDerived, FloatingPointVector VectorDerived>
     requires SquareMatrix<MatrixDerived> && (MatrixDerived::RowsAtCompileTime >= 3) &&
              (MatrixDerived::RowsAtCompileTime == VectorDerived::SizeAtCompileTime + 1) &&
              std::same_as<typename MatrixDerived::Scalar, typename VectorDerived::Scalar>
-[[nodiscard]] typename MatrixDerived::PlainObject
-Scale(const Eigen::MatrixBase<MatrixDerived>& matrix,
-      const Eigen::MatrixBase<VectorDerived>& scaling)
+[[nodiscard]] typename MatrixDerived::PlainObject Scale(
+    const Eigen::MatrixBase<MatrixDerived>& matrix, const Eigen::MatrixBase<VectorDerived>& scaling)
 {
     using Scalar = typename MatrixDerived::Scalar;
     constexpr int dim = MatrixDerived::RowsAtCompileTime - 1;
-    return matrix *
-           Eigen::Transform<Scalar, dim, Eigen::Affine>(Eigen::Scaling(scaling)).matrix();
+    return matrix * Eigen::Transform<Scalar, dim, Eigen::Affine>(Eigen::Scaling(scaling)).matrix();
 }
 
 } // namespace rad

@@ -18,13 +18,15 @@ Result<JsonSchemaVocabularyDeclaration, JsonSchemaVocabularyError> ParseJsonSche
     const auto* requiredCore = value.as_object().if_contains(core);
     if (core.empty() || requiredCore == nullptr)
     {
-        return Failure(JsonSchemaVocabularyError{
-            Kind::MissingCore, {}, "$vocabulary must require the core vocabulary"});
+        return Failure(
+            JsonSchemaVocabularyError{
+                Kind::MissingCore, {}, "$vocabulary must require the core vocabulary"});
     }
     if (!requiredCore->is_bool() || !requiredCore->as_bool())
     {
-        return Failure(JsonSchemaVocabularyError{Kind::InvalidCore, ChildPath("", core),
-                                                 "core vocabulary must be required (true)"});
+        return Failure(
+            JsonSchemaVocabularyError{
+                Kind::InvalidCore, ChildPath("", core), "core vocabulary must be required (true)"});
     }
     JsonSchemaVocabularyDeclaration declaration;
     const auto prefix = core.substr(0, core.size() - std::string_view("core").size());
@@ -34,8 +36,9 @@ Result<JsonSchemaVocabularyDeclaration, JsonSchemaVocabularyError> ParseJsonSche
         const auto path = ChildPath("", uri);
         if (!entry.value().is_bool())
         {
-            return Failure(JsonSchemaVocabularyError{Kind::InvalidRequirement, path,
-                                                     "vocabulary requirement must be a boolean"});
+            return Failure(
+                JsonSchemaVocabularyError{
+                    Kind::InvalidRequirement, path, "vocabulary requirement must be a boolean"});
         }
         const auto supported = GetJsonSchemaVocabularySupport(uri, dialect);
         if (!supported)

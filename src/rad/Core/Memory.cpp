@@ -18,10 +18,9 @@ namespace
 
 #if RAD_ENABLE_MEMORY_TRACKING
 
-[[nodiscard]] rad::AllocationRecord MakeAllocationRecord(void* ptr, std::size_t size,
-                                                         rad::AllocationKind kind,
-                                                         std::source_location location,
-                                                         std::size_t stackTraceDepth)
+[[nodiscard]] rad::AllocationRecord MakeAllocationRecord(
+    void* ptr, std::size_t size, rad::AllocationKind kind, std::source_location location,
+    std::size_t stackTraceDepth)
 {
     rad::AllocationRecord allocation;
     allocation.address = ptr;
@@ -77,8 +76,8 @@ std::size_t MemoryTracker::StackTraceDepth() const noexcept
     return m_stackTraceDepth.load(std::memory_order_relaxed);
 }
 
-void MemoryTracker::RecordAllocation(void* ptr, std::size_t size, AllocationKind kind,
-                                     std::source_location location) noexcept
+void MemoryTracker::RecordAllocation(
+    void* ptr, std::size_t size, AllocationKind kind, std::source_location location) noexcept
 {
 #if RAD_ENABLE_MEMORY_TRACKING
     if (ptr == nullptr)
@@ -151,8 +150,9 @@ void MemoryTracker::RecordDeallocation(const void* ptr, AllocationKind kind) noe
             }
         }
 
-        assert(iterator != m_allocations.end() &&
-               "Deallocation of a pointer not tracked by MemoryTracker");
+        assert(
+            iterator != m_allocations.end() &&
+            "Deallocation of a pointer not tracked by MemoryTracker");
         if (iterator == m_allocations.end())
         {
             return;
@@ -178,8 +178,9 @@ void MemoryTracker::RecordDeallocation(const void* ptr, AllocationKind kind) noe
 #endif
 }
 
-void MemoryTracker::RecordReallocation(void* oldPtr, void* newPtr, std::size_t newSize,
-                                       AllocationKind kind, std::source_location location) noexcept
+void MemoryTracker::RecordReallocation(
+    void* oldPtr, void* newPtr, std::size_t newSize, AllocationKind kind,
+    std::source_location location) noexcept
 {
 #if RAD_ENABLE_MEMORY_TRACKING
     if (newPtr == nullptr)
@@ -213,8 +214,9 @@ void MemoryTracker::RecordReallocation(void* oldPtr, void* newPtr, std::size_t n
         }
 
         auto oldIterator = m_allocations.find(oldPtr);
-        assert(oldIterator != m_allocations.end() &&
-               "realloc of a pointer not tracked by MemoryTracker");
+        assert(
+            oldIterator != m_allocations.end() &&
+            "realloc of a pointer not tracked by MemoryTracker");
         if (oldIterator == m_allocations.end())
         {
             return;
@@ -329,8 +331,8 @@ void* Reallocate(void* ptr, std::size_t size, std::source_location location) noe
 #if RAD_ENABLE_MEMORY_TRACKING
     if (newPtr != nullptr)
     {
-        GetGlobalMemoryTracker().RecordReallocation(ptr, newPtr, size, AllocationKind::Raw,
-                                                    location);
+        GetGlobalMemoryTracker().RecordReallocation(
+            ptr, newPtr, size, AllocationKind::Raw, location);
     }
 #else
     static_cast<void>(location);
@@ -346,8 +348,8 @@ void Free(void* ptr) noexcept
     std::free(ptr);
 }
 
-void* AllocateAligned(std::size_t size, std::size_t alignment,
-                      std::source_location location) noexcept
+void* AllocateAligned(
+    std::size_t size, std::size_t alignment, std::source_location location) noexcept
 {
     if (size == 0 || !IsPowerOfTwo(alignment))
     {

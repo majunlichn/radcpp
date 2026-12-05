@@ -11,8 +11,8 @@
 namespace rad
 {
 
-Exception::Exception(std::string message, std::source_location location,
-                     std::size_t stackTraceDepth) :
+Exception::Exception(
+    std::string message, std::source_location location, std::size_t stackTraceDepth) :
     m_message(std::move(message)),
     m_location(location),
     m_stackTraceDepth(stackTraceDepth),
