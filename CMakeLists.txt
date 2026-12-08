@@ -205,6 +205,12 @@ target_include_directories(pcg_cpp
         "${RAD_PROJECT_ROOT}/thirdparty/pcg-cpp/include"
 )
 
+add_library(stb INTERFACE)
+target_include_directories(stb
+    INTERFACE
+        "${RAD_PROJECT_ROOT}/thirdparty/stb/include"
+)
+
 add_library(rad STATIC)
 add_library(rad::rad ALIAS rad)
 
@@ -273,7 +279,6 @@ endif()
 find_package(pystring CONFIG REQUIRED)
 find_package(pcre2 CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
-find_package(Stb REQUIRED)
 find_package(Threads REQUIRED)
 find_package(xxHash CONFIG REQUIRED)
 
@@ -282,7 +287,6 @@ target_include_directories(rad
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     PRIVATE
-        "${Stb_INCLUDE_DIR}"
         "${CMAKE_CURRENT_BINARY_DIR}/generated"
 )
 
@@ -308,6 +312,7 @@ target_link_libraries(rad
     PRIVATE pystring::pystring
     PRIVATE PCRE2::8BIT
     PUBLIC spdlog::spdlog
+    PRIVATE "$<BUILD_INTERFACE:stb>"
     PRIVATE Threads::Threads
     PUBLIC Imath::Imath
     PUBLIC Eigen3::Eigen
