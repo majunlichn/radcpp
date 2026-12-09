@@ -3,6 +3,8 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <limits>
+#include <system_error>
 #include <type_traits>
 
 static_assert(std::same_as<rad::Matrix2f, rad::Matrix2<float>>);
@@ -48,6 +50,42 @@ TEST(Matrix, FixedSizeOperations)
         matrix << 4.0, 7.0, 2.0, 6.0;
         EXPECT_TRUE(Inverse(matrix).isApprox(matrix.inverse()));
     }
+}
+
+TEST(Matrix, TryInverse)
+{
+    using namespace rad;
+
+    Matrix3d matrix;
+    matrix << 1.0, 2.0, 3.0, 0.0, 1.0, 4.0, 5.0, 6.0, 0.0;
+
+    const auto inverse = TryInverse(matrix);
+    ASSERT_TRUE(inverse);
+    EXPECT_TRUE((inverse.value() * matrix).isApprox(Matrix3d::Identity()));
+    EXPECT_TRUE(TryInverse(matrix + matrix).has_value());
+
+    EXPECT_EQ(
+        TryInverse(Matrix3d::Zero()).error(),
+        std::make_error_code(std::errc::argument_out_of_domain));
+    Matrix2d singular;
+    singular << 1.0, 2.0, 2.0, 4.0;
+    EXPECT_EQ(
+        TryInverse(singular).error(), std::make_error_code(std::errc::argument_out_of_domain));
+
+    Matrix3d nonfinite = Matrix3d::Identity();
+    nonfinite(0, 0) = std::numeric_limits<double>::infinity();
+    EXPECT_EQ(TryInverse(nonfinite).error(), std::make_error_code(std::errc::invalid_argument));
+
+    EXPECT_EQ(
+        TryInverse(Matrix<double>(2, 3)).error(),
+        std::make_error_code(std::errc::invalid_argument));
+
+    Matrix2d extreme = Matrix2d::Zero();
+    extreme(0, 0) = std::numeric_limits<double>::max();
+    extreme(1, 1) = std::numeric_limits<double>::min();
+    const auto extremeInverse = TryInverse(extreme);
+    ASSERT_TRUE(extremeInverse);
+    EXPECT_TRUE((extremeInverse.value() * extreme).isApprox(Matrix2d::Identity()));
 }
 
 TEST(Matrix, AffineTransforms)

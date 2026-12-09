@@ -60,7 +60,6 @@ set(RAD_SOURCES
     src/rad/Math/Matrix.h
     src/rad/Math/Geometry3D.h
     src/rad/Math/Transform3D.h
-    src/rad/Math/Transform3D.cpp
     src/rad/Core/Base64.h
     src/rad/Core/Base64.cpp
     src/rad/Core/BFloat16.h
@@ -376,6 +375,9 @@ if(RAD_BUILD_TESTS)
         PRIVATE Boost::unordered
         PRIVATE GTest::gtest
     )
+    if(MSVC)
+        target_compile_options(rad_tests PRIVATE /bigobj)
+    endif()
     set_target_properties(rad_tests PROPERTIES
         VS_DEBUGGER_WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<CONFIG>"
     )

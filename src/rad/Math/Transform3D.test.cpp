@@ -26,6 +26,7 @@ void TestQuaternions()
     const Q identity = Q::Identity();
     const Q rz = QuaternionFromAxisAngle(HalfPi<T>, V(z * T{5}));
     const Q rx = QuaternionFromAxisAngle(HalfPi<T>, x);
+    EXPECT_TRUE(QuaternionFromAxisAngle(0, x).coeffs().isApprox(identity.coeffs()));
 
     EXPECT_NEAR(rz.w(), std::sqrt(T{0.5}), Tolerance<T>);
     EXPECT_NEAR(rz.coeffs()(2), std::sqrt(T{0.5}), Tolerance<T>);
@@ -45,10 +46,10 @@ void TestQuaternions()
     EXPECT_TRUE((embedded.template topLeftCorner<3, 3>().isApprox(rotation, Tolerance<T>)));
     EXPECT_TRUE(TransformPoint(embedded, x).isApprox(RotateVector(recovered, x), Tolerance<T>));
 
-    const Q half = Slerp(identity, rz, T{0.5});
+    const Q half = Slerp(identity, rz, 0.5);
     const V diagonal{std::sqrt(T{0.5}), std::sqrt(T{0.5}), T{0}};
     EXPECT_TRUE(RotateVector(half, x).isApprox(diagonal, Tolerance<T>));
-    EXPECT_TRUE(RotateVector(Nlerp(identity, rz, T{0.5}), x).isApprox(diagonal, Tolerance<T>));
+    EXPECT_TRUE(RotateVector(Nlerp(identity, rz, 0.5), x).isApprox(diagonal, Tolerance<T>));
     Q negated = rz;
     negated.coeffs() = -negated.coeffs();
     for (T t : {T{0}, T{0.25}, T{0.5}, T{1}})
@@ -479,11 +480,6 @@ void TestNumericalContracts()
     approximatelyAffine(3, 3) = T{1} + T{17} * epsilon;
     EXPECT_THROW((void)TransformPoint(approximatelyAffine, x), std::system_error);
 
-    M illConditioned = identity;
-    illConditioned(0, 0) = epsilon / T{8};
-    EXPECT_EQ(
-        TryInverse(illConditioned).error(),
-        std::make_error_code(std::errc::argument_out_of_domain));
     const Matrix3<T> hugeRotation = Matrix3<T>::Constant(std::numeric_limits<T>::max());
     EXPECT_THROW((void)QuaternionFromRotationMatrix(hugeRotation), std::system_error);
 
@@ -508,11 +504,12 @@ void TestNumericalContracts()
 }
 
 template <typename T>
-void TestMixedExpressions()
+void TestExpressions()
 {
     using namespace rad;
     using V = Vector3<T>;
     using M = Matrix4<T>;
+    using Q = Quaternion<T>;
     const V zero = V::Zero();
     const V x = V::UnitX();
     const V y = V::UnitY();
@@ -554,6 +551,14 @@ void TestMixedExpressions()
     EXPECT_TRUE(NormalMatrix(matrixBase).isIdentity());
     ASSERT_TRUE(TryNormalMatrix(matrixBase));
     ASSERT_TRUE(TryInverse(matrixBase));
+
+    const Q rotation = QuaternionFromAxisAngle(HalfPi<T>, V::UnitY());
+    const auto composed = ComposeTRS(V::Zero(), rotation, V::Ones());
+    const Viewport<T> viewport;
+    const auto window = ProjectToViewport(M::Identity(), V::Zero(), viewport, ClipDepth::ZeroToOne);
+    const auto composedRotation = composed.template topLeftCorner<3, 3>();
+    EXPECT_TRUE(composedRotation.isApprox(ToRotationMatrix3(rotation), Tolerance<T>));
+    EXPECT_TRUE(window.isApprox(V{T{0.5}, T{0.5}, T{0}}, Tolerance<T>));
 }
 
 } // namespace
@@ -608,43 +613,21 @@ TEST(Transform3D, Viewport)
 
 TEST(Transform3D, Expressions)
 {
-    using namespace rad;
-    const auto translation = TranslationMatrix(Vector3f::Zero());
-    const auto scale = ScaleMatrix(Vector3d::Ones());
-    const auto point = TransformPoint(Matrix4f::Identity(), Vector3f::Zero());
-    const auto direction = TransformDirection(Matrix4d::Identity(), Vector3d::Ones());
-    const auto normalMatrix = NormalMatrix(Matrix4f::Identity());
-    const auto normal = TransformNormal(Matrix4d::Identity(), Vector3d::UnitY());
-    const auto inverse = TryInverse(Matrix4f::Identity());
-    const auto checkedNormal = TryNormalMatrix(Matrix4d::Identity());
-    const auto rotation = QuaternionFromRotationMatrix(Matrix3f::Identity());
-    const auto between = RotationBetween(Vector3d::UnitX(), Vector3d::UnitY());
-    const auto view = LookAtRH(Vector3f::Zero(), -Vector3f::UnitZ(), Vector3f::UnitY());
-    const auto lhView = LookAtLH(Vector3d::Zero(), Vector3d::UnitZ(), Vector3d::UnitY());
-    const auto ndc = ProjectToNdc(Matrix4d::Identity(), Vector3d::Ones() * 2.0);
-    const auto world = UnprojectFromNdc(Matrix4f::Identity(), Vector3f::Ones() * 2.0f);
-    const auto checkedNdc = TryProjectToNdc(Matrix4f::Identity(), Vector3f::Ones());
-    const auto checkedWorld = TryUnprojectFromNdc(Matrix4d::Identity(), Vector3d::Ones());
-    EXPECT_TRUE(translation.isIdentity());
-    EXPECT_TRUE(scale.isIdentity());
-    EXPECT_TRUE(point.isZero());
-    EXPECT_TRUE(direction.isApprox(Vector3d::Ones()));
-    EXPECT_TRUE(normalMatrix.isIdentity());
-    EXPECT_TRUE(normal.isApprox(Vector3d::UnitY()));
-    ASSERT_TRUE(inverse);
-    ASSERT_TRUE(checkedNormal);
-    EXPECT_TRUE(ToRotationMatrix3(rotation).isIdentity());
-    EXPECT_TRUE(RotateVector(between, Vector3d::UnitX()).isApprox(Vector3d::UnitY()));
-    EXPECT_TRUE(view.isIdentity());
-    EXPECT_TRUE(lhView.isIdentity());
-    EXPECT_TRUE(ndc.isApprox(Vector3d::Ones() * 2.0));
-    EXPECT_TRUE(world.isApprox(Vector3f::Ones() * 2.0f));
-    ASSERT_TRUE(checkedNdc);
-    ASSERT_TRUE(checkedWorld);
+    TestExpressions<float>();
+    TestExpressions<double>();
 }
 
-TEST(Transform3D, MixedExpressions)
+TEST(Transform3D, LongDoubleExpressions)
 {
-    TestMixedExpressions<float>();
-    TestMixedExpressions<double>();
+    using namespace rad;
+    using V = Vector3<long double>;
+    using M = Matrix4<long double>;
+
+    const auto rotation = QuaternionFromAxisAngle(HalfPi<long double>, V::UnitY());
+    const auto transform = ComposeTRS(V::Zero(), rotation, V::Ones());
+    const auto projected = ProjectToNdc(M::Identity(), V::UnitX());
+
+    EXPECT_TRUE(projected.isApprox(V::UnitX(), Tolerance<long double>));
+    const auto linear = transform.topLeftCorner<3, 3>();
+    EXPECT_TRUE(linear.isApprox(ToRotationMatrix3(rotation), Tolerance<long double>));
 }

@@ -397,8 +397,8 @@ template <ColVectorType Derived, typename Indices>
              std::ranges::sized_range<const Indices> &&
              std::integral<std::ranges::range_value_t<const Indices>> &&
              (!std::same_as<std::ranges::range_value_t<const Indices>, bool>)
-[[nodiscard]] typename Derived::PlainObject Permute(
-    const Eigen::MatrixBase<Derived>& values, const Indices& perm)
+[[nodiscard]] typename Derived::PlainObject
+    Permute(const Eigen::MatrixBase<Derived>& values, const Indices& perm)
 {
     assert(
         static_cast<std::uintmax_t>(std::ranges::size(perm)) ==
@@ -583,6 +583,13 @@ template <FloatingPointVector Derived>
     return value.norm();
 }
 
+// Scaling avoids overflow and underflow at additional computational cost.
+template <FloatingPointVector Derived>
+[[nodiscard]] typename Derived::Scalar StableLength(const Eigen::MatrixBase<Derived>& value)
+{
+    return value.stableNorm();
+}
+
 template <FloatingPointVector Derived>
 [[nodiscard]] typename Derived::Scalar LengthSquared(const Eigen::MatrixBase<Derived>& value)
 {
@@ -619,8 +626,8 @@ template <FloatingPointVector XDerived, FloatingPointVector YDerived>
 template <FloatingPointVector XDerived, FloatingPointVector YDerived>
     requires std::same_as<typename XDerived::Scalar, typename YDerived::Scalar> &&
              (XDerived::SizeAtCompileTime == 3) && (YDerived::SizeAtCompileTime == 3)
-[[nodiscard]] typename XDerived::PlainObject Cross(
-    const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y)
+[[nodiscard]] typename XDerived::PlainObject
+    Cross(const Eigen::MatrixBase<XDerived>& x, const Eigen::MatrixBase<YDerived>& y)
 {
     typename XDerived::PlainObject result;
     result(0) = x(1) * y(2) - x(2) * y(1);
@@ -629,11 +636,30 @@ template <FloatingPointVector XDerived, FloatingPointVector YDerived>
     return result;
 }
 
-// A zero vector remains zero.
+// Unchecked fast path. A zero vector remains zero.
 template <FloatingPointVector Derived>
 [[nodiscard]] typename Derived::PlainObject Normalize(const Eigen::MatrixBase<Derived>& value)
 {
     return value.normalized();
+}
+
+// Scaling first avoids overflow for large components and underflow for small components.
+template <FloatingPointVector Derived>
+[[nodiscard]] typename Derived::PlainObject StableNormalize(const Eigen::MatrixBase<Derived>& value)
+{
+    using Scalar = typename Derived::Scalar;
+    using PlainObject = typename Derived::PlainObject;
+    if (value.size() == 0)
+    {
+        return PlainObject(value.rows(), value.cols());
+    }
+    const Scalar scale = value.cwiseAbs().maxCoeff();
+    if (scale == Scalar{0})
+    {
+        return PlainObject::Zero(value.rows(), value.cols());
+    }
+    const PlainObject scaled = value / scale;
+    return scaled / scaled.norm();
 }
 
 template <

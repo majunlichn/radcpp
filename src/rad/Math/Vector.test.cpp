@@ -116,14 +116,12 @@ TEST(Vector, CommonFunctions)
 
     // Ordered scalar and vector edges interpolate internally and saturate externally.
     {
-        EXPECT_TRUE(
-            rad::SmoothStep(0.0, 1.0, rad::Vector3d{-1.0, 0.5, 2.0})
-                .isApprox(rad::Vector3d{0.0, 0.5, 1.0}));
-        EXPECT_TRUE(
-            rad::SmoothStep(
-                rad::Vector3d{0.0, 1.0, 2.0}, rad::Vector3d{1.0, 3.0, 6.0},
-                rad::Vector3d{-1.0, 2.0, 8.0})
-                .isApprox(rad::Vector3d{0.0, 0.5, 1.0}));
+        EXPECT_TRUE(rad::SmoothStep(0.0, 1.0, rad::Vector3d{-1.0, 0.5, 2.0})
+                        .isApprox(rad::Vector3d{0.0, 0.5, 1.0}));
+        EXPECT_TRUE(rad::SmoothStep(
+                        rad::Vector3d{0.0, 1.0, 2.0}, rad::Vector3d{1.0, 3.0, 6.0},
+                        rad::Vector3d{-1.0, 2.0, 8.0})
+                        .isApprox(rad::Vector3d{0.0, 0.5, 1.0}));
     }
 
     rad::Vector3<double> integralParts;
@@ -137,9 +135,8 @@ TEST(Vector, CommonFunctions)
     EXPECT_TRUE(nanMask.coeff(0));
     EXPECT_TRUE(infinityMask.coeff(2));
 
-    EXPECT_TRUE(
-        rad::Fma(values, other, rad::Vector3<double>::Ones())
-            .isApprox(rad::Vector3<double>{4.0, 0.5, 6.0}));
+    EXPECT_TRUE(rad::Fma(values, other, rad::Vector3<double>::Ones())
+                    .isApprox(rad::Vector3<double>{4.0, 0.5, 6.0}));
 }
 
 TEST(Vector, Permute)
@@ -382,13 +379,26 @@ TEST(Vector, GeometryFunctions)
     EXPECT_TRUE(rad::Normalize(rad::Vector3d::Zero()).isZero());
 
     EXPECT_TRUE(rad::FaceForward(z, -z, z).isApprox(z));
-    EXPECT_TRUE(
-        rad::Reflect(rad::Vector3<double>{1.0, -1.0, 0.0}, y)
-            .isApprox(rad::Vector3<double>{1.0, 1.0, 0.0}));
+    EXPECT_TRUE(rad::Reflect(rad::Vector3<double>{1.0, -1.0, 0.0}, y)
+                    .isApprox(rad::Vector3<double>{1.0, 1.0, 0.0}));
     EXPECT_TRUE(rad::Refract(-y, y, 0.5).isApprox(-y));
 
     const rad::Vector3<double> totalInternalReflection{std::sqrt(3.0) / 2.0, -0.5, 0.0};
     EXPECT_TRUE(rad::Refract(totalInternalReflection, y, 2.0).isZero());
+}
+
+TEST(Vector, StableGeometryFunctions)
+{
+    const float largeComponent = std::numeric_limits<float>::max();
+    const rad::Vector3f large{largeComponent, largeComponent, 0.0f};
+    const rad::Vector3f tiny{std::numeric_limits<float>::denorm_min(), 0.0f, 0.0f};
+
+    EXPECT_TRUE(std::isinf(rad::StableLength(large)));
+    EXPECT_TRUE(rad::StableNormalize(large).isApprox(
+        rad::Vector3f{1.0f / std::sqrt(2.0f), 1.0f / std::sqrt(2.0f), 0.0f}));
+    EXPECT_TRUE(rad::StableNormalize(tiny).isApprox(rad::Vector3f::UnitX()));
+    EXPECT_TRUE(rad::StableNormalize(rad::Vector3f::Zero()).isZero());
+    EXPECT_EQ(rad::StableNormalize(rad::VectorX<double>{}).size(), 0);
 }
 
 TEST(Vector, FloatingPointPacking)
@@ -400,9 +410,8 @@ TEST(Vector, FloatingPointPacking)
 
     EXPECT_TRUE(rad::UnpackUnorm2x16(0xFFFF0000u).isApprox(rad::Vector2<float>{0.0f, 1.0f}));
     EXPECT_TRUE(rad::UnpackSnorm2x16(0x7FFF8001u).isApprox(rad::Vector2<float>{-1.0f, 1.0f}));
-    EXPECT_TRUE(
-        rad::UnpackUnorm4x8(0xFFAA5500u)
-            .isApprox(rad::Vector4<float>{0.0f, 1.0f / 3.0f, 2.0f / 3.0f, 1.0f}));
+    EXPECT_TRUE(rad::UnpackUnorm4x8(0xFFAA5500u)
+                    .isApprox(rad::Vector4<float>{0.0f, 1.0f / 3.0f, 2.0f / 3.0f, 1.0f}));
     EXPECT_TRUE(
         rad::UnpackSnorm4x8(0x7F008081u).isApprox(rad::Vector4<float>{-1.0f, -1.0f, 0.0f, 1.0f}));
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <rad/Math/Vector.h>
+#include <rad/Core/Result.h>
 
 #include <Eigen/Core>
 #include <Eigen/Geometry>
@@ -154,10 +155,52 @@ template <ArithmeticMatrix Derived>
 
 template <FloatingPointMatrix Derived>
     requires SquareMatrix<Derived>
+// Unchecked fast path. The matrix must be square and invertible.
 [[nodiscard]] typename Derived::PlainObject Inverse(const Eigen::MatrixBase<Derived>& matrix)
 {
     assert(matrix.rows() == matrix.cols());
     return matrix.inverse();
+}
+
+template <FloatingPointMatrix Derived>
+    requires SquareMatrix<Derived>
+// Returns an error for invalid, zero-sized, singular or unrepresentable inputs.
+[[nodiscard]] Result<typename Derived::PlainObject> TryInverse(
+    const Eigen::MatrixBase<Derived>& matrix)
+{
+    if ((matrix.rows() != matrix.cols()) || (matrix.rows() == 0))
+    {
+        return Failure(std::errc::invalid_argument);
+    }
+    if (!matrix.allFinite())
+    {
+        return Failure(std::errc::invalid_argument);
+    }
+
+    using MatrixType = typename Derived::PlainObject;
+    using Scalar = typename Derived::Scalar;
+    const Eigen::Matrix<Scalar, Eigen::Dynamic, 1> rowScales =
+        matrix.cwiseAbs().rowwise().maxCoeff();
+    if ((rowScales.array() == Scalar{0}).any())
+    {
+        return Failure(std::errc::argument_out_of_domain);
+    }
+
+    MatrixType scaled = matrix;
+    scaled.array().colwise() /= rowScales.array();
+    const Eigen::FullPivLU<MatrixType> lu(scaled);
+    if (!lu.isInvertible())
+    {
+        return Failure(std::errc::argument_out_of_domain);
+    }
+
+    MatrixType result = lu.inverse();
+    result.array().rowwise() /= rowScales.transpose().array();
+    if (!result.allFinite())
+    {
+        return Failure(std::errc::result_out_of_range);
+    }
+    return Success(result);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -190,8 +233,8 @@ template <FloatingPointMatrix MatrixDerived, FloatingPointVector VectorDerived>
 // dimension D >= 2 (in 3D this is a rotation about the Z axis).
 template <FloatingPointMatrix MatrixDerived>
     requires SquareMatrix<MatrixDerived> && (MatrixDerived::RowsAtCompileTime >= 3)
-[[nodiscard]] typename MatrixDerived::PlainObject Rotate(
-    const Eigen::MatrixBase<MatrixDerived>& matrix, typename MatrixDerived::Scalar angle)
+[[nodiscard]] typename MatrixDerived::PlainObject
+    Rotate(const Eigen::MatrixBase<MatrixDerived>& matrix, typename MatrixDerived::Scalar angle)
 {
     using Scalar = typename MatrixDerived::Scalar;
     constexpr int dim = MatrixDerived::RowsAtCompileTime - 1;
@@ -205,8 +248,8 @@ template <FloatingPointMatrix MatrixDerived>
 // about `axis` in 3D. `axis` need not be normalized (a zero axis leaves the
 // matrix unchanged).
 template <FloatingPointMatrix MatrixDerived, FloatingPointVector VectorDerived>
-    requires SquareMatrix<MatrixDerived> && (MatrixDerived::RowsAtCompileTime == 4) &&
-             VectorOfSize<VectorDerived, 3> &&
+    requires SquareMatrix<MatrixDerived> &&
+             (MatrixDerived::RowsAtCompileTime == 4) && VectorOfSize<VectorDerived, 3> &&
              std::same_as<typename MatrixDerived::Scalar, typename VectorDerived::Scalar>
 [[nodiscard]] typename MatrixDerived::PlainObject Rotate(
     const Eigen::MatrixBase<MatrixDerived>& matrix, typename MatrixDerived::Scalar angle,
