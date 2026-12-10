@@ -647,13 +647,13 @@ template <FloatingPointVector Derived>
     using Scalar = typename Derived::Scalar;
     using PlainObject = typename Derived::PlainObject;
 
-    const Scalar sign = std::copysign(Scalar{1}, value(2));
-    const Scalar a = Scalar{-1} / (sign + value(2));
-    const Scalar b = value(0) * value(1) * a;
+    const Scalar sign = std::copysign(Scalar{1}, value.z());
+    const Scalar a = Scalar{-1} / (sign + value.z());
+    const Scalar b = value.x() * value.y() * a;
     PlainObject tangent{
-        Scalar{1} + sign * value(0) * value(0) * a, sign * b, -sign * value(0)};
+        Scalar{1} + sign * value.x() * value.x() * a, sign * b, -sign * value.x()};
     PlainObject bitangent{
-        b, sign + value(1) * value(1) * a, -value(1)};
+        b, sign + value.y() * value.y() * a, -value.y()};
     return {std::move(tangent), std::move(bitangent)};
 }
 
