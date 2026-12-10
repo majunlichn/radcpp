@@ -320,12 +320,20 @@ private:
             error("invalid URI reference");
             return std::nullopt;
         }
-        boost::urls::url result(base);
-        const auto resolved = result.resolve(*parsed);
-        if (!resolved)
+        boost::urls::url result;
+        if (parsed->has_scheme())
         {
-            error("unable to resolve URI reference: " + resolved.error().message());
-            return std::nullopt;
+            result = boost::urls::url(*parsed);
+        }
+        else
+        {
+            result = boost::urls::url(base);
+            const auto resolved = result.resolve(*parsed);
+            if (!resolved)
+            {
+                error("unable to resolve URI reference: " + resolved.error().message());
+                return std::nullopt;
+            }
         }
         result.normalize();
         return result;

@@ -48,8 +48,10 @@ using detail::JsonSchemaEqual;
            std::trunc(value.as_double()) == value.as_double();
 }
 
-template <typename OnError>
-[[nodiscard]] bool CheckFiniteNumbers(const JsonValue& root, OnError onError)
+template <typename OnNumberError, typename OnArrayLimit, typename OnObjectLimit>
+[[nodiscard]] bool CheckFiniteNumbers(
+    const JsonValue& root, OnNumberError onNumberError, OnArrayLimit onArrayLimit,
+    OnObjectLimit onObjectLimit, std::size_t maxArrayItems, std::size_t maxObjectProperties)
 {
     struct Frame
     {
@@ -59,26 +61,40 @@ template <typename OnError>
     std::vector<Frame> frames;
     const JsonValue* value = &root;
     bool finite = true;
+    const auto path = [&frames]
+    {
+        std::string result;
+        for (const auto& frame : frames)
+        {
+            const auto index = frame.next - 1;
+            if (frame.value->is_array())
+            {
+                detail::AppendPathToken(result, std::to_string(index));
+            }
+            else
+            {
+                detail::AppendPathToken(
+                    result, (frame.value->as_object().begin() + index)->key());
+            }
+        }
+        return result;
+    };
     for (;;)
     {
+        if (value->is_array() && value->as_array().size() > maxArrayItems)
+        {
+            onArrayLimit(path());
+            return false;
+        }
+        if (value->is_object() && value->as_object().size() > maxObjectProperties)
+        {
+            onObjectLimit(path());
+            return false;
+        }
         if (value->is_double() && !std::isfinite(value->as_double()))
         {
             finite = false;
-            std::string path;
-            for (const auto& frame : frames)
-            {
-                const auto index = frame.next - 1;
-                if (frame.value->is_array())
-                {
-                    detail::AppendPathToken(path, std::to_string(index));
-                }
-                else
-                {
-                    detail::AppendPathToken(
-                        path, (frame.value->as_object().begin() + index)->key());
-                }
-            }
-            if (!onError(path))
+            if (!onNumberError(path()))
             {
                 return false;
             }
@@ -256,6 +272,15 @@ using DecimalNumber = detail::JsonSchemaDecimalNumber;
     return static_cast<std::size_t>(std::count_if(
         value.begin(), value.end(),
         [](const unsigned char character) { return (character & 0xc0U) != 0x80U; }));
+}
+
+template <typename OnNumberError>
+[[nodiscard]] bool CheckFiniteNumbers(const JsonValue& root, OnNumberError onNumberError)
+{
+    return CheckFiniteNumbers(
+        root, std::move(onNumberError), [](std::string_view) {}, [](std::string_view) {},
+        std::numeric_limits<std::size_t>::max(),
+        std::numeric_limits<std::size_t>::max());
 }
 
 [[nodiscard]] bool IsNonNegativeInteger(const JsonValue& value) noexcept
@@ -1335,7 +1360,24 @@ public:
                 {
                     AddError(std::string(path), SchemaLocation{"/0"}, "number must be finite");
                     return !ShouldStop();
-                }))
+                },
+                [this](std::string_view path)
+                {
+                    AddEvaluationError(
+                        JsonSchemaValidationStatus::ArrayItemsLimitExceeded,
+                        {std::string(path), m_references.SchemaUri("/0"),
+                         m_references.SchemaPath("/0"),
+                         "instance array exceeds the maxArrayItems limit"});
+                },
+                [this](std::string_view path)
+                {
+                    AddEvaluationError(
+                        JsonSchemaValidationStatus::ObjectPropertiesLimitExceeded,
+                        {std::string(path), m_references.SchemaUri("/0"),
+                         m_references.SchemaPath("/0"),
+                         "instance object exceeds the maxObjectProperties limit"});
+                },
+                m_options.maxArrayItems, m_options.maxObjectProperties))
         {
             Validate(schema, instance, EvaluationFrame{});
         }

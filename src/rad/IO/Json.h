@@ -19,6 +19,9 @@
 namespace rad
 {
 
+// JSON numbers retain Boost.JSON's native representation: signed 64-bit integers, unsigned
+// 64-bit integers, or double-precision floating-point values. Parsing does not retain the
+// original token and does not provide arbitrary-precision integer or decimal storage.
 using JsonValue = boost::json::value;
 using JsonObject = boost::json::object;
 using JsonArray = boost::json::array;
@@ -124,6 +127,8 @@ private:
 }; // class JsonDocument
 
 [[nodiscard]] Result<JsonValue, JsonErrorCode> ParseJson(std::string_view text);
+// JsonParseOptions may select Boost.JSON number parsing precision, but cannot extend the numeric
+// representation beyond int64_t, uint64_t, and double.
 [[nodiscard]] Result<JsonValue, JsonErrorCode> ParseJson(
     std::string_view text, const JsonParseOptions& options);
 

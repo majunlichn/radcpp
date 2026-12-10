@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -65,6 +66,10 @@ enum class JsonSchemaValidationStatus
     DepthLimitExceeded,
     // An active schema/instance evaluation recurred with equivalent scope and error policy.
     EvaluationCycleDetected,
+    // An instance array contains more items than maxArrayItems permits.
+    ArrayItemsLimitExceeded,
+    // An instance object contains more properties than maxObjectProperties permits.
+    ObjectPropertiesLimitExceeded,
     RegexResourceLimitExceeded,
     RegexEvaluationFailed,
     InternalError,
@@ -118,6 +123,12 @@ struct JsonSchemaValidationOptions
     // Exceeding the limit reports a DepthLimitExceeded status.
     // The default guards recursive evaluation; this is not a total work budget.
     std::size_t maxEvaluationDepth = 128;
+    // Maximum number of items in any one array in the instance. This is a validation resource
+    // limit, not a maxItems assertion. The default imposes no practical limit.
+    std::size_t maxArrayItems = std::numeric_limits<std::size_t>::max();
+    // Maximum number of properties in any one object in the instance. This is a validation
+    // resource limit, not a maxProperties assertion. The default imposes no practical limit.
+    std::size_t maxObjectProperties = std::numeric_limits<std::size_t>::max();
     JsonSchemaRegexLimits regex;
 };
 
@@ -211,10 +222,16 @@ struct JsonSchemaCompileOptions
 //   instances.
 //
 // Numeric semantics:
+// - Json numbers use the JsonValue representation: int64_t, uint64_t, or double. Arbitrarily
+//   large integers, arbitrary-precision decimals, and numbers outside the double range cannot be
+//   represented. JsonParseOptions::numbers can change floating-point conversion precision, but
+//   cannot expand that storage model.
 // - Instances must contain only finite numbers, including in unconstrained objects and arrays.
 //   Non-finite values fail before schema evaluation, even for boolean schemas; diagnostics use
 //   the offending instance paths and the root schema location.
 //   This check traverses the instance once without applying the schema evaluation depth limit.
+//   The same preflight rejects the first array or object that exceeds maxArrayItems or
+//   maxObjectProperties before visiting its contents. The default values are effectively unlimited.
 // - Enabled enum and const assertions reject non-finite values in their literal payloads.
 // - Size and count bounds accept finite non-negative integers beyond container size limits.
 //   Comparisons do not narrow these bounds to the container's size type.

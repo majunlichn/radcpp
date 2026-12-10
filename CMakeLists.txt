@@ -359,7 +359,8 @@ if(RAD_BUILD_TESTS)
         include(FetchContent)
         FetchContent_Declare(json_schema_test_suite
             GIT_REPOSITORY https://github.com/json-schema-org/JSON-Schema-Test-Suite.git
-            GIT_TAG main
+            # Pin the current main commit to keep builds and regressions reproducible.
+            GIT_TAG c03f61e290a7f2d36f31ec16d2570c391c594797
             GIT_SHALLOW TRUE
             GIT_SUBMODULES ""
         )
@@ -367,14 +368,13 @@ if(RAD_BUILD_TESTS)
         set(JSON_SCHEMA_TEST_SUITE_ROOT_RESOLVED "${json_schema_test_suite_SOURCE_DIR}")
     endif()
 
-    if(NOT IS_DIRECTORY "${JSON_SCHEMA_TEST_SUITE_ROOT_RESOLVED}/tests"
-       OR NOT IS_DIRECTORY "${JSON_SCHEMA_TEST_SUITE_ROOT_RESOLVED}/remotes"
+    if(NOT IS_DIRECTORY "${JSON_SCHEMA_TEST_SUITE_ROOT_RESOLVED}/validation/tests"
        OR NOT EXISTS "${JSON_SCHEMA_TEST_SUITE_ROOT_RESOLVED}/LICENSE"
        OR IS_DIRECTORY "${JSON_SCHEMA_TEST_SUITE_ROOT_RESOLVED}/LICENSE")
         message(FATAL_ERROR
             "Invalid JSON Schema test suite source directory: "
             "${JSON_SCHEMA_TEST_SUITE_ROOT_RESOLVED}\n"
-            "Expected tests/ and remotes/ directories and a LICENSE file.")
+            "Expected validation/tests/ directory and a LICENSE file.")
     endif()
 
     add_executable(rad_tests)
@@ -395,11 +395,8 @@ if(RAD_BUILD_TESTS)
         COMMAND ${CMAKE_COMMAND} -E rm -rf
             "$<TARGET_FILE_DIR:rad_tests>/JSON-Schema-Test-Suite"
         COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${JSON_SCHEMA_TEST_SUITE_ROOT_RESOLVED}/tests"
-            "$<TARGET_FILE_DIR:rad_tests>/JSON-Schema-Test-Suite/tests"
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${JSON_SCHEMA_TEST_SUITE_ROOT_RESOLVED}/remotes"
-            "$<TARGET_FILE_DIR:rad_tests>/JSON-Schema-Test-Suite/remotes"
+            "${JSON_SCHEMA_TEST_SUITE_ROOT_RESOLVED}/validation/tests"
+            "$<TARGET_FILE_DIR:rad_tests>/JSON-Schema-Test-Suite/validation/tests"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${JSON_SCHEMA_TEST_SUITE_ROOT_RESOLVED}/LICENSE"
             "$<TARGET_FILE_DIR:rad_tests>/JSON-Schema-Test-Suite/LICENSE"

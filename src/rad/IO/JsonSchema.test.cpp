@@ -542,6 +542,8 @@ TEST(JsonSchema, ValidationStatusAndErrorLimits)
     for (const auto status :
          {rad::JsonSchemaValidationStatus::MaxErrorsReached,
           rad::JsonSchemaValidationStatus::DepthLimitExceeded,
+          rad::JsonSchemaValidationStatus::ArrayItemsLimitExceeded,
+          rad::JsonSchemaValidationStatus::ObjectPropertiesLimitExceeded,
           rad::JsonSchemaValidationStatus::RegexResourceLimitExceeded,
           rad::JsonSchemaValidationStatus::RegexEvaluationFailed,
           rad::JsonSchemaValidationStatus::InternalError})
@@ -590,6 +592,101 @@ TEST(JsonSchema, ValidationStatusAndErrorLimits)
             result.status, maxErrors <= 3 ? rad::JsonSchemaValidationStatus::MaxErrorsReached
                                           : rad::JsonSchemaValidationStatus::Completed);
     }
+}
+
+TEST(JsonSchema, ArrayItemsLimit)
+{
+    const std::string rootUri = "https://example.com/root.json";
+    const auto compiled =
+        rad::JsonSchema::Compile(MakeJsonDocument(true, rootUri));
+    ASSERT_TRUE(compiled) << compiled.error().message;
+
+    const rad::JsonArray wide{1, 2, 3};
+    EXPECT_EQ(
+        rad::JsonSchemaValidationOptions{}.maxArrayItems,
+        std::numeric_limits<std::size_t>::max());
+    EXPECT_TRUE(compiled.value().Validate(wide));
+
+    rad::JsonSchemaValidationOptions options;
+    options.maxArrayItems = wide.size();
+    EXPECT_TRUE(compiled.value().Validate(wide, options));
+
+    options.maxArrayItems = 2;
+    options.maxEvaluationDepth = 0;
+    const auto rootLimited = compiled.value().Validate(wide, options);
+    EXPECT_EQ(rootLimited.status, rad::JsonSchemaValidationStatus::ArrayItemsLimitExceeded);
+    ASSERT_EQ(rootLimited.errors.size(), 1);
+    EXPECT_TRUE(rootLimited.errors[0].instancePath.empty());
+    EXPECT_EQ(rootLimited.errors[0].schemaUri, rootUri);
+    EXPECT_TRUE(rootLimited.errors[0].schemaPath.empty());
+    EXPECT_EQ(rootLimited.errors[0].message, "instance array exceeds the maxArrayItems limit");
+
+    options.maxArrayItems = 0;
+    EXPECT_TRUE(compiled.value().Validate(rad::JsonArray{}, options));
+    const auto nested = rad::JsonObject{
+        {"value", rad::JsonArray{1}},
+    };
+    const auto nestedLimited = compiled.value().Validate(nested, options);
+    EXPECT_EQ(nestedLimited.status, rad::JsonSchemaValidationStatus::ArrayItemsLimitExceeded);
+    ASSERT_EQ(nestedLimited.errors.size(), 1);
+    EXPECT_EQ(nestedLimited.errors[0].instancePath, "/value");
+
+    options.maxArrayItems = 2;
+    const rad::JsonArray perArrayLimit{
+        rad::JsonArray{1, 2},
+        rad::JsonArray{3, 4},
+    };
+    EXPECT_TRUE(compiled.value().Validate(perArrayLimit, options));
+}
+
+TEST(JsonSchema, ObjectPropertiesLimit)
+{
+    const std::string rootUri = "https://example.com/root.json";
+    const auto compiled = rad::JsonSchema::Compile(MakeJsonDocument(true, rootUri));
+    ASSERT_TRUE(compiled) << compiled.error().message;
+
+    const rad::JsonObject wide{{"first", 1}, {"second", 2}, {"third", 3}};
+    EXPECT_EQ(
+        rad::JsonSchemaValidationOptions{}.maxObjectProperties,
+        std::numeric_limits<std::size_t>::max());
+    EXPECT_TRUE(compiled.value().Validate(wide));
+
+    rad::JsonSchemaValidationOptions options;
+    options.maxObjectProperties = wide.size();
+    EXPECT_TRUE(compiled.value().Validate(wide, options));
+
+    options.maxObjectProperties = 2;
+    options.maxEvaluationDepth = 0;
+    const auto rootLimited = compiled.value().Validate(wide, options);
+    EXPECT_EQ(
+        rootLimited.status, rad::JsonSchemaValidationStatus::ObjectPropertiesLimitExceeded);
+    ASSERT_EQ(rootLimited.errors.size(), 1);
+    EXPECT_TRUE(rootLimited.errors[0].instancePath.empty());
+    EXPECT_EQ(rootLimited.errors[0].schemaUri, rootUri);
+    EXPECT_TRUE(rootLimited.errors[0].schemaPath.empty());
+    EXPECT_EQ(
+        rootLimited.errors[0].message,
+        "instance object exceeds the maxObjectProperties limit");
+
+    options.maxObjectProperties = 0;
+    EXPECT_TRUE(compiled.value().Validate(rad::JsonObject{}, options));
+    const auto nested = rad::JsonArray{
+        rad::JsonObject{{"value", 1}},
+    };
+    const auto nestedLimited = compiled.value().Validate(nested, options);
+    EXPECT_EQ(
+        nestedLimited.status, rad::JsonSchemaValidationStatus::ObjectPropertiesLimitExceeded);
+    ASSERT_EQ(nestedLimited.errors.size(), 1);
+    EXPECT_EQ(nestedLimited.errors[0].instancePath, "/0");
+
+    options.maxObjectProperties = 1;
+    const rad::JsonObject perObjectLimit{
+        {"left", rad::JsonObject{{"value", 1}}},
+        {"right", rad::JsonObject{{"value", 2}}},
+    };
+    EXPECT_FALSE(compiled.value().Validate(perObjectLimit, options));
+    options.maxObjectProperties = 2;
+    EXPECT_TRUE(compiled.value().Validate(perObjectLimit, options));
 }
 
 TEST(JsonSchema, TypeUnions)

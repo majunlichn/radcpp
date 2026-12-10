@@ -7,17 +7,77 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <charconv>
 #include <filesystem>
 #include <format>
 #include <iterator>
 #include <string>
 #include <string_view>
-#include <vector>
-#include <iostream>
 #include <cstddef>
+#include <iostream>
+#include <vector>
 
 using rad::test::FormatValidationErrors;
 using rad::test::MakeJsonDocument;
+
+[[nodiscard]] std::string_view ToStringView(const rad::JsonString& value)
+{
+    return {value.data(), value.size()};
+}
+
+[[nodiscard]] bool IsCompatible(std::string_view constraints, int dialect)
+{
+    if (constraints.empty())
+    {
+        return true;
+    }
+    bool compatible = true;
+    for (std::size_t begin = 0; begin < constraints.size();)
+    {
+        const auto comma = constraints.find(',', begin);
+        auto constraint = constraints.substr(
+            begin, comma == std::string_view::npos ? comma : comma - begin);
+        std::string_view operation;
+        if (constraint.starts_with("<="))
+        {
+            operation = "<=";
+            constraint.remove_prefix(2);
+        }
+        else if (constraint.starts_with('='))
+        {
+            operation = "=";
+            constraint.remove_prefix(1);
+        }
+        int version = 0;
+        const auto parsed =
+            std::from_chars(constraint.data(), constraint.data() + constraint.size(), version);
+        EXPECT_TRUE(
+            parsed.ec == std::errc{} && parsed.ptr == constraint.data() + constraint.size())
+            << "Invalid compatibility constraint: " << constraints;
+        if (operation == "<=")
+        {
+            compatible = dialect <= version;
+        }
+        else if (operation == "=")
+        {
+            compatible = dialect == version;
+        }
+        else
+        {
+            compatible = dialect >= version;
+        }
+        if (dialect <= version)
+        {
+            break;
+        }
+        if (comma == std::string_view::npos)
+        {
+            break;
+        }
+        begin = comma + 1;
+    }
+    return compatible;
+}
 
 TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
 {
@@ -26,52 +86,38 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
         << "JSON Schema test suite not found: " << suiteRoot.string()
         << ". Rebuild rad_tests to copy the test data.";
 
-    rad::JsonSchemaCompileOptions compileOptions;
-    const auto remotes = suiteRoot / "remotes";
-    ASSERT_TRUE(std::filesystem::is_directory(remotes)) << remotes.string();
-    for (const auto& entry : std::filesystem::recursive_directory_iterator(remotes))
-    {
-        if (!entry.is_regular_file() || entry.path().extension() != ".json")
-        {
-            continue;
-        }
-        const auto text = rad::File::ReadAllText(entry.path());
-        ASSERT_TRUE(text) << entry.path().string() << ": " << text.error().message();
-        const auto schema = rad::ParseJson(text.value());
-        ASSERT_TRUE(schema) << entry.path().string();
-        compileOptions.documents.push_back(MakeJsonDocument(
-            schema.value(), "http://localhost:1234/" +
-                                std::filesystem::relative(entry.path(), remotes).generic_string()));
-    }
-
     struct Suite
     {
         rad::JsonSchemaDialect dialect;
-        std::string_view directory;
+        int version;
+        std::string_view name;
     };
     constexpr Suite suites[] = {
-        {rad::JsonSchemaDialect::Draft7, "draft7"},
-        {rad::JsonSchemaDialect::Draft2019_09, "draft2019-09"},
-        {rad::JsonSchemaDialect::Draft2020_12, "draft2020-12"},
+        {rad::JsonSchemaDialect::Draft7, 7, "draft7"},
+        {rad::JsonSchemaDialect::Draft2019_09, 2019, "draft2019-09"},
+        {rad::JsonSchemaDialect::Draft2020_12, 2020, "draft2020-12"},
     };
 
     // Optional files that need features outside the supported subset. Other optional files
     // run in full, so new upstream files are covered without being listed here.
     constexpr std::string_view unsupportedOptionalFiles[] = {
+        // Numeric precision beyond the JSON value representation is not retained.
+        "bignum.json",
         // Draft 7 contentMediaType and contentEncoding are annotations, not assertions.
         "content.json",
         // Mixed base drafts are rejected during compilation.
         "cross-draft.json",
+        // PCRE2 is not fully compatible with ECMAScript regular expressions.
+        "ecmascript-regex.json",
         // format is an annotation; the format-assertion vocabulary is unsupported.
         "format-assertion.json",
     };
 
     for (const auto& suite : suites)
     {
-        compileOptions.dialect = suite.dialect;
-        const auto testsDirectory = suiteRoot / "tests" / suite.directory;
+        const auto testsDirectory = suiteRoot / "validation" / "tests";
         ASSERT_TRUE(std::filesystem::is_directory(testsDirectory))
-            << "Required JSON Schema draft directory not found: " << testsDirectory.string();
+            << "Required JSON Schema validation directory not found: " << testsDirectory.string();
         const auto optionalDirectory = testsDirectory / "optional";
         ASSERT_TRUE(std::filesystem::is_directory(optionalDirectory))
             << "Required JSON Schema optional directory not found: " << optionalDirectory.string();
@@ -88,7 +134,6 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
                 files.push_back(entry.path());
             }
         }
-        // optional/format/ is not visited: format does not assert instance validity.
         for (const auto& entry : std::filesystem::directory_iterator(optionalDirectory))
         {
             if (entry.is_regular_file() && entry.path().extension() == ".json" &&
@@ -113,19 +158,53 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
                 continue;
             }
             const auto document = rad::ParseJson(text.value());
-            if (!document || !document.value().is_array())
+            if (!document || !document.value().is_object())
             {
                 ADD_FAILURE() << "Unable to parse test file";
                 continue;
             }
 
-            for (const auto& groupValue : document.value().as_array())
+            const auto* groups = document.value().as_object().if_contains("tests");
+            if (groups == nullptr || !groups->is_array())
+            {
+                ADD_FAILURE() << "Test file has no tests array";
+                continue;
+            }
+            for (const auto& groupValue : groups->as_array())
             {
                 ASSERT_TRUE(groupValue.is_object());
                 const auto& group = groupValue.as_object();
                 const auto& description = group.at("description").as_string();
                 SCOPED_TRACE(std::string(description.data(), description.size()));
 
+                if (const auto* compatibility = group.if_contains("compatibility");
+                    compatibility != nullptr &&
+                    !IsCompatible(ToStringView(compatibility->as_string()), suite.version))
+                {
+                    continue;
+                }
+                if (const auto* tags = group.if_contains("tags"))
+                {
+                    const auto formatAssertion = std::find_if(
+                        tags->as_array().begin(), tags->as_array().end(),
+                        [](const rad::JsonValue& tag)
+                        { return tag.as_string() == "format-assertion"; });
+                    if (formatAssertion != tags->as_array().end())
+                    {
+                        continue;
+                    }
+                }
+
+                rad::JsonSchemaCompileOptions compileOptions{.dialect = suite.dialect};
+                if (const auto* externalSchemas = group.if_contains("externalSchemas"))
+                {
+                    ASSERT_TRUE(externalSchemas->is_object());
+                    for (const auto& external : externalSchemas->as_object())
+                    {
+                        compileOptions.documents.push_back(
+                            MakeJsonDocument(external.value(), external.key()));
+                    }
+                }
                 const auto compiled =
                     rad::JsonSchema::Compile(MakeJsonDocument(group.at("schema")), compileOptions);
                 if (!compiled)
@@ -180,7 +259,7 @@ TEST(JsonSchemaOfficial, ValidateSupportedDrafts)
         std::cout << std::format(
             "[ SCHEMA   ] {:<12} {:>4} cases, {:>2} reference, {:>3} optional, "
             "{} unexpected compile failures\n",
-            suite.directory, suiteExecutedCases, suiteReferenceCases, suiteOptionalCases,
+            suite.name, suiteExecutedCases, suiteReferenceCases, suiteOptionalCases,
             failedCompileGroups);
     }
 }
