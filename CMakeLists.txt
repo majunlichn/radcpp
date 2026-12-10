@@ -63,6 +63,7 @@ set(RAD_SOURCES
     src/rad/Math/Vector.h
     src/rad/Math/Matrix.h
     src/rad/Math/Geometry3D.h
+    src/rad/Math/Shapes3D.h
     src/rad/Math/Transform3D.h
     src/rad/Core/Base64.h
     src/rad/Core/Base64.cpp
@@ -194,6 +195,7 @@ set(RAD_TEST_SOURCES
     src/rad/Math/Point.test.cpp
     src/rad/Math/Ray.test.cpp
     src/rad/Math/Geometry3D.test.cpp
+    src/rad/Math/Shapes3D.test.cpp
     src/rad/Math/Transform3D.test.cpp
     src/rad/Math/Vector.test.cpp
     src/rad/System/CpuInfo.test.cpp
