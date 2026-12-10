@@ -58,6 +58,7 @@ set(RAD_SOURCES
     src/rad/Container/SmallVector.h
     src/rad/Math/Normal.h
     src/rad/Math/Point.h
+    src/rad/Math/Ray.h
     src/rad/Math/Vector.h
     src/rad/Math/Matrix.h
     src/rad/Math/Geometry3D.h
@@ -189,6 +190,7 @@ set(RAD_TEST_SOURCES
     src/rad/Math/Matrix.test.cpp
     src/rad/Math/Normal.test.cpp
     src/rad/Math/Point.test.cpp
+    src/rad/Math/Ray.test.cpp
     src/rad/Math/Geometry3D.test.cpp
     src/rad/Math/Transform3D.test.cpp
     src/rad/Math/Vector.test.cpp
