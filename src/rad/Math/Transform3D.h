@@ -1,6 +1,7 @@
 #pragma once
 
 #include <rad/Math/Matrix.h>
+#include <rad/Math/Normal.h>
 #include <rad/Core/Result.h>
 
 #include <algorithm>
@@ -115,6 +116,9 @@ template <FloatingPoint T>
 [[nodiscard]] Result<Matrix3<T>> TryNormalMatrix(const Matrix4<T>& transform);
 template <FloatingPoint T>
 [[nodiscard]] Vector3<T> TransformNormal(const Matrix4<T>& transform, const Vector3<T>& normal);
+template <FloatingPoint T>
+[[nodiscard]] Normal3<T> TransformNormal(
+    const Matrix4<T>& transform, const Normal3<T>& normal);
 
 ////////////////////////////////////////////////////////////////////////////////
 // View and projection matrices
@@ -264,6 +268,14 @@ template <FloatingPointMatrix M, FloatingPointVector V>
 {
     using T = typename M::Scalar;
     return TransformNormal(Matrix4<T>(transform), Vector3<T>(normal));
+}
+
+template <FloatingPointMatrix M, FloatingPoint T>
+    requires SquareMatrix<M> && (M::RowsAtCompileTime == 4) &&
+             std::same_as<typename M::Scalar, T>
+[[nodiscard]] Normal3<T> TransformNormal(const M& transform, const Normal3<T>& normal)
+{
+    return TransformNormal(Matrix4<T>(transform), normal);
 }
 
 template <FloatingPointMatrix Derived>
@@ -935,6 +947,12 @@ Vector3<T> TransformNormal(const Matrix4<T>& transform, const Vector3<T>& normal
     }
     return Transform3DDetail::Require(
         Transform3DDetail::Finite(Vector3<T>(NormalMatrix(transform) * normal)), "TransformNormal");
+}
+
+template <FloatingPoint T>
+Normal3<T> TransformNormal(const Matrix4<T>& transform, const Normal3<T>& normal)
+{
+    return Normal3<T>{TransformNormal(transform, normal.Coordinates())};
 }
 
 template <FloatingPoint T>
