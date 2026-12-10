@@ -56,6 +56,7 @@ set(RAD_SOURCES
     src/rad/Application.h
     src/rad/Application.cpp
     src/rad/Container/SmallVector.h
+    src/rad/Math/BoundingBox.h
     src/rad/Math/Normal.h
     src/rad/Math/Point.h
     src/rad/Math/Ray.h
@@ -187,6 +188,7 @@ set(RAD_TEST_SOURCES
     src/rad/IO/Private/JsonSchema/JsonSchemaReferences.test.cpp
     src/rad/IO/Private/JsonSchema/JsonSchemaValues.test.cpp
     src/rad/IO/Logging.test.cpp
+    src/rad/Math/BoundingBox.test.cpp
     src/rad/Math/Matrix.test.cpp
     src/rad/Math/Normal.test.cpp
     src/rad/Math/Point.test.cpp
