@@ -6,6 +6,8 @@
 
 static_assert(std::same_as<rad::Rayf, rad::Ray<float>>);
 static_assert(std::same_as<rad::Rayd, rad::Ray<double>>);
+static_assert(std::same_as<rad::Rayf::Point, rad::Point3f>);
+static_assert(std::same_as<rad::Rayf::Vector, rad::Vector3f>);
 
 TEST(Ray, ConstructionAndComponents)
 {

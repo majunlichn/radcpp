@@ -12,31 +12,34 @@ template <typename T>
 class Ray
 {
 public:
+    using Point = Point3<T>;
+    using Vector = Vector3<T>;
+
     Ray() = default;
 
-    Ray(Point3<T> origin, Vector3<T> direction)
+    Ray(Point origin, Vector direction)
         : m_origin{std::move(origin)}, m_direction{std::move(direction)}
     {
     }
 
-    [[nodiscard]] const Point3<T>& Origin() const
+    [[nodiscard]] const Point& Origin() const
     {
         return m_origin;
     }
 
-    [[nodiscard]] const Vector3<T>& Direction() const
+    [[nodiscard]] const Vector& Direction() const
     {
         return m_direction;
     }
 
-    [[nodiscard]] Point3<T> At(T distance) const
+    [[nodiscard]] Point At(T distance) const
     {
         return m_origin + m_direction * distance;
     }
 
 private:
-    Point3<T> m_origin;
-    Vector3<T> m_direction;
+    Point m_origin;
+    Vector m_direction;
 };
 
 using Rayf = Ray<float>;
