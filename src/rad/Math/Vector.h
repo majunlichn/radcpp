@@ -6,12 +6,14 @@
 #include <Eigen/Core>
 #include <bit>
 #include <cassert>
+#include <cmath>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <ranges>
 #include <span>
 #include <type_traits>
+#include <utility>
 
 namespace rad
 {
@@ -634,6 +636,25 @@ template <FloatingPointVector XDerived, FloatingPointVector YDerived>
     result(1) = x(2) * y(0) - x(0) * y(2);
     result(2) = x(0) * y(1) - x(1) * y(0);
     return result;
+}
+
+// The input must be a unit vector.
+template <FloatingPointVector Derived>
+    requires VectorOfSize<Derived, 3>
+[[nodiscard]] std::pair<typename Derived::PlainObject, typename Derived::PlainObject>
+    MakeCoordinateSystem(const Eigen::MatrixBase<Derived>& value)
+{
+    using Scalar = typename Derived::Scalar;
+    using PlainObject = typename Derived::PlainObject;
+
+    const Scalar sign = std::copysign(Scalar{1}, value(2));
+    const Scalar a = Scalar{-1} / (sign + value(2));
+    const Scalar b = value(0) * value(1) * a;
+    PlainObject tangent{
+        Scalar{1} + sign * value(0) * value(0) * a, sign * b, -sign * value(0)};
+    PlainObject bitangent{
+        b, sign + value(1) * value(1) * a, -value(1)};
+    return {std::move(tangent), std::move(bitangent)};
 }
 
 // Unchecked fast path. A zero vector remains zero.

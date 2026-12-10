@@ -387,6 +387,43 @@ TEST(Vector, GeometryFunctions)
     EXPECT_TRUE(rad::Refract(totalInternalReflection, y, 2.0).isZero());
 }
 
+TEST(Vector, MakeCoordinateSystem)
+{
+    // Coordinate axes produce stable, oriented bases at both z poles.
+    {
+        const auto [xTangent, xBitangent] =
+            rad::MakeCoordinateSystem(rad::Vector3f::UnitX());
+        const auto [zTangent, zBitangent] =
+            rad::MakeCoordinateSystem(rad::Vector3f::UnitZ());
+        const auto [negativeZTangent, negativeZBitangent] =
+            rad::MakeCoordinateSystem(-rad::Vector3f::UnitZ());
+
+        EXPECT_TRUE(xTangent.isApprox(-rad::Vector3f::UnitZ()));
+        EXPECT_TRUE(xBitangent.isApprox(rad::Vector3f::UnitY()));
+        EXPECT_TRUE(zTangent.isApprox(rad::Vector3f::UnitX()));
+        EXPECT_TRUE(zBitangent.isApprox(rad::Vector3f::UnitY()));
+        EXPECT_TRUE(negativeZTangent.isApprox(rad::Vector3f::UnitX()));
+        EXPECT_TRUE(negativeZBitangent.isApprox(-rad::Vector3f::UnitY()));
+    }
+
+    // Generated vectors are unit length, mutually orthogonal, and right-handed.
+    {
+        const rad::Vector3d normal = rad::Normalize(rad::Vector3d{1.0, -2.0, 3.0});
+        const auto [tangent, bitangent] = rad::MakeCoordinateSystem(normal + rad::Vector3d::Zero());
+
+        static_assert(
+            std::same_as<decltype(tangent), const rad::Vector3d> &&
+            std::same_as<decltype(bitangent), const rad::Vector3d>);
+
+        EXPECT_NEAR(tangent.norm(), 1.0, 1e-12);
+        EXPECT_NEAR(bitangent.norm(), 1.0, 1e-12);
+        EXPECT_NEAR(tangent.dot(bitangent), 0.0, 1e-12);
+        EXPECT_NEAR(tangent.dot(normal), 0.0, 1e-12);
+        EXPECT_NEAR(bitangent.dot(normal), 0.0, 1e-12);
+        EXPECT_TRUE(rad::Cross(tangent, bitangent).isApprox(normal));
+    }
+}
+
 TEST(Vector, StableGeometryFunctions)
 {
     const float largeComponent = std::numeric_limits<float>::max();
