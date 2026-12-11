@@ -132,8 +132,14 @@ set(RAD_SOURCES
     src/rad/IO/Private/JsonSchema/JsonSchemaRegex.cpp
     src/rad/IO/Private/JsonSchema/JsonSchemaValues.h
     src/rad/IO/Private/JsonSchema/JsonSchemaValues.cpp
+    src/rad/IO/Private/Zip/ZipEntryName.h
+    src/rad/IO/Private/Zip/ZipEntryName.cpp
+    src/rad/IO/Private/Zip/ZipStream.h
+    src/rad/IO/Private/Zip/ZipStream.cpp
     src/rad/IO/Logging.h
     src/rad/IO/Logging.cpp
+    src/rad/IO/Zip.h
+    src/rad/IO/Zip.cpp
     src/rad/System/CpuInfo.h
     src/rad/System/CpuInfo.cpp
     src/rad/System/FileCleaner.h
@@ -188,7 +194,9 @@ set(RAD_TEST_SOURCES
     src/rad/IO/JsonSchemaRegex.test.cpp
     src/rad/IO/Private/JsonSchema/JsonSchemaReferences.test.cpp
     src/rad/IO/Private/JsonSchema/JsonSchemaValues.test.cpp
+    src/rad/IO/Private/Zip/ZipEntryName.test.cpp
     src/rad/IO/Logging.test.cpp
+    src/rad/IO/Zip.test.cpp
     src/rad/Math/BoundingBox.test.cpp
     src/rad/Math/Matrix.test.cpp
     src/rad/Math/Normal.test.cpp
@@ -278,6 +286,7 @@ find_package(boost_smart_ptr CONFIG REQUIRED)
 find_package(boost_unordered CONFIG REQUIRED)
 find_package(boost_url CONFIG REQUIRED)
 find_package(CpuFeatures CONFIG REQUIRED)
+find_package(minizip-ng CONFIG REQUIRED)
 if(WIN32)
     find_package(boost_stacktrace_windbg CONFIG REQUIRED)
     set(RAD_STACKTRACE_BACKEND Boost::stacktrace_windbg)
@@ -315,6 +324,7 @@ target_link_libraries(rad
     PRIVATE Boost::url
     PRIVATE Backward::Backward
     PUBLIC CpuFeatures::cpu_features
+    PRIVATE MINIZIP::minizip-ng
     PUBLIC ${RAD_STACKTRACE_BACKEND}
     PRIVATE "$<BUILD_INTERFACE:pcg_cpp>"
     PUBLIC Boost::smart_ptr

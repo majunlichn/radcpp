@@ -21,6 +21,7 @@ A simple, practical C++20 foundational static library, exposed as the CMake targ
   - JSON parsing and formatting.
   - JSON Schema compilation and validation (Draft 7, 2019-09, and 2020-12 subsets).
   - Image loading, encoding, conversion, and resizing.
+  - ZIP archive reading, writing, and safe extraction, including Zip64.
   - Logging.
 - **Math:** Vectors, matrices, quaternions, geometry, and 3D transforms and projections.
 - **System:**

@@ -20,6 +20,13 @@
     "eigen3",
     "gtest",
     "imath",
+    {
+      "name": "minizip-ng",
+      "default-features": false,
+      "features": [
+        "zlib"
+      ]
+    },
     "pcre2",
     "pystring",
     "spdlog",
