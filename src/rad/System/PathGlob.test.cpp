@@ -126,11 +126,11 @@ TEST(PathGlob, TraversesGlobstarsAndDotDirectories)
             directory.path, "**/*hit.txt",
             {".cache/hit.txt", "hit.txt", "src/.hidden/hit.txt", "src/.hit.txt", "src/hit.txt",
              "src/src/deep/hit.txt"},
-            {.includeDotFiles = true});
+            {.includeDotNames = true});
     }
 }
 
-TEST(PathGlob, DoesNotTraverseDirectoryLinks)
+TEST(PathGlob, HandlesDirectoryLinks)
 {
     const TestDirectory directory;
     ASSERT_TRUE(directory.created);
@@ -151,6 +151,16 @@ TEST(PathGlob, DoesNotTraverseDirectoryLinks)
     ExpectGlob(directory.path, "**", {"alias", "target", "target/file.txt"});
     ExpectGlob(directory.path, "alias/**/file.txt", {});
     ExpectGlob(directory.path, "alias/", {});
+
+    std::filesystem::create_directory_symlink(
+        std::filesystem::absolute(directory.path / "target"), directory.path / "target/loop",
+        error);
+    ASSERT_FALSE(error) << error.message();
+    const rad::PathGlobOptions followLinks{.followDirectoryLinks = true};
+
+    ExpectGlob(directory.path, "**/file.txt", {"alias/file.txt", "target/file.txt"}, followLinks);
+    ExpectGlob(directory.path, "alias/**/file.txt", {"alias/file.txt"}, followLinks);
+    ExpectGlob(directory.path, "alias/", {"alias"}, followLinks);
 }
 
 TEST(PathGlob, ReportsInvalidPatternsAndRoots)

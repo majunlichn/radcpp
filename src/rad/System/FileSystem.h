@@ -41,21 +41,26 @@ using FilePermissions = std::filesystem::perms;
 struct PathGlobOptions
 {
     // Let wildcards match names beginning with '.', including directories. Ignores OS attributes.
-    bool includeDotFiles = false;
+    bool includeDotNames = false;
+    // Follow directory symlinks and Windows directory reparse points.
+    bool followDirectoryLinks = false;
 };
 
-// Finds paths under root using a UTF-8 relative pattern with '/' separators.
+// Finds paths under root using a UTF-8 relative pattern. The separator is always '/', including
+// on Windows; '\' is only an escape character and is never treated as a separator.
 // Supports a POSIX subset: '*', '?', '[abc]', '[!abc]', ASCII ranges, and '\' escapes.
 // These match within a segment; '?' matches one Unicode code point. A whole-segment '**'
 // matches zero or more segments, as in Bash globstar. A trailing '/' selects directories.
-// Matching is case-sensitive. Unless includeDotFiles is set, a dot name requires the pattern
+// Matching is case-sensitive. Unless includeDotNames is set, a dot name requires the pattern
 // segment to start with a literal '.'. Shell expansions and POSIX character classes are not
 // supported. Leading './' and repeated separators are allowed, but absolute paths, drive
 // prefixes, and other '.' or '..' segments are not. Escape a literal unmatched '['.
 //
-// The root itself is not returned. Within root, directory symlinks and Windows directory
+// The root itself is not returned. By default, directory symlinks and Windows directory
 // reparse points are not descended into and do not match a trailing '/'. Links may otherwise
-// appear in results. This is not a filesystem sandbox.
+// appear in results. If followDirectoryLinks is set, directory links are followed, but an
+// actual directory is not descended into twice along the same traversal branch. This is not a
+// filesystem sandbox, so followed links can escape root.
 //
 // Returns relative paths sorted by their UTF-8 spelling with '/' separators. No matches is
 // success with an empty vector. Invalid arguments or syntax return invalid_argument; malformed

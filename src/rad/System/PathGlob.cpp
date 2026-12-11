@@ -58,9 +58,9 @@ struct Segment
     bool recursive = false;
     std::vector<Token> tokens;
 
-    [[nodiscard]] bool Matches(std::u32string_view name, bool includeDotFiles) const
+    [[nodiscard]] bool Matches(std::u32string_view name, bool includeDotNames) const
     {
-        if (name.starts_with(U'.') && !includeDotFiles &&
+        if (name.starts_with(U'.') && !includeDotNames &&
             (recursive || tokens.front().kind != TokenKind::Literal ||
              tokens.front().literal != U'.'))
         {
@@ -281,31 +281,69 @@ void AddState(
     }
 }
 
-[[nodiscard]] Result<bool> IsTraversableDirectory(const std::filesystem::directory_entry& entry)
+[[nodiscard]] Result<bool> IsTraversableDirectory(
+    const std::filesystem::directory_entry& entry, bool followDirectoryLinks)
 {
 #if defined(RAD_OS_WINDOWS)
-    const auto attributes = GetFileAttributesW(entry.path().c_str());
-    if (attributes == INVALID_FILE_ATTRIBUTES)
+    if (!followDirectoryLinks)
     {
-        return Failure(std::error_code(static_cast<int>(GetLastError()), std::system_category()));
+        const auto attributes = GetFileAttributesW(entry.path().c_str());
+        if (attributes == INVALID_FILE_ATTRIBUTES)
+        {
+            return Failure(std::error_code(static_cast<int>(GetLastError()), std::system_category()));
+        }
+        return (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ==
+               FILE_ATTRIBUTE_DIRECTORY;
     }
-    return (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ==
-           FILE_ATTRIBUTE_DIRECTORY;
 #else
     std::error_code error;
-    const auto status = entry.symlink_status(error);
+    const auto linkStatus = entry.symlink_status(error);
+    if (error)
+    {
+        return Failure(error);
+    }
+    if (!followDirectoryLinks || !std::filesystem::is_symlink(linkStatus))
+    {
+        return std::filesystem::is_directory(linkStatus);
+    }
+#endif
+
+    std::error_code error;
+    const auto status = entry.status(error);
+    if (error == std::errc::no_such_file_or_directory)
+    {
+        return false;
+    }
     if (error)
     {
         return Failure(error);
     }
     return std::filesystem::is_directory(status);
-#endif
+}
+
+[[nodiscard]] Result<bool> IsAncestorDirectory(
+    const FilePath& path, const std::vector<FilePath>& ancestors)
+{
+    std::error_code error;
+    for (const auto& ancestor : ancestors)
+    {
+        if (std::filesystem::equivalent(path, ancestor, error))
+        {
+            return true;
+        }
+        if (error)
+        {
+            return Failure(error);
+        }
+    }
+    return false;
 }
 
 struct DirectoryWork
 {
     FilePath relative;
     std::vector<std::size_t> states;
+    std::vector<FilePath> ancestors;
 };
 
 struct Match
@@ -350,6 +388,10 @@ Result<std::vector<FilePath>> PathGlob(
 
     std::vector<DirectoryWork> pending(1);
     AddState(segments, pending.back().states, 0);
+    if (options.followDirectoryLinks)
+    {
+        pending.back().ancestors.push_back(root);
+    }
     std::vector<std::size_t> next;
     std::vector<Match> matches;
     while (!pending.empty())
@@ -374,7 +416,7 @@ Result<std::vector<FilePath>> PathGlob(
                     break;
                 }
                 const auto& segment = segments[position];
-                if (segment.Matches(decoded, options.includeDotFiles))
+                if (segment.Matches(decoded, options.includeDotNames))
                 {
                     matchesDirectly |= position + 1 == end;
                     AddState(segments, next, segment.recursive ? position : position + 1);
@@ -390,7 +432,8 @@ Result<std::vector<FilePath>> PathGlob(
             bool isDirectory = false;
             if (canContinue || directoriesOnly)
             {
-                const auto result = IsTraversableDirectory(*it);
+                const auto result =
+                    IsTraversableDirectory(*it, options.followDirectoryLinks);
                 if (!result)
                 {
                     return Failure(result.error());
@@ -405,7 +448,21 @@ Result<std::vector<FilePath>> PathGlob(
             }
             if (canContinue && isDirectory)
             {
-                pending.push_back({work.relative / name, next});
+                auto ancestors = work.ancestors;
+                if (options.followDirectoryLinks)
+                {
+                    const auto result = IsAncestorDirectory(it->path(), ancestors);
+                    if (!result)
+                    {
+                        return Failure(result.error());
+                    }
+                    if (result.value())
+                    {
+                        continue;
+                    }
+                    ancestors.push_back(it->path());
+                }
+                pending.push_back({work.relative / name, next, std::move(ancestors)});
             }
         }
         if (error)
