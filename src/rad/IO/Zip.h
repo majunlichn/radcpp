@@ -29,7 +29,7 @@ enum class ZipErrc
     UnsafeEntryName,    // The name is not a plain relative path; see ZipReader::ExtractAll.
     EntryNotFound,
     DuplicateEntry, // The writer already has an entry at or above this name.
-    LimitExceeded,  // An extraction limit or a size limit of the writer was exceeded.
+    LimitExceeded,  // A read, extraction, or writer size limit was exceeded.
 };
 
 [[nodiscard]] const std::error_category& ZipCategory() noexcept;
@@ -68,8 +68,10 @@ struct ZipExtractOptions
     bool overwrite = false;
     // Best effort; a failure to set the time does not fail the extraction.
     bool restoreModifiedTime = true;
-    // Limits on the declared uncompressed sizes and the number of entries. Checked before
-    // anything is written. An entry never yields more data than it declares.
+    // Limit on each file's declared uncompressed size, checked before anything is written.
+    std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max();
+    // Limits on the total declared uncompressed size of files and the number of entries,
+    // including directories. Checked before anything is written.
     std::uint64_t maxTotalSize = std::numeric_limits<std::uint64_t>::max();
     std::uint64_t maxEntryCount = std::numeric_limits<std::uint64_t>::max();
     // The next two options trade strictness for the leniency of Python's zipfile.
@@ -112,20 +114,31 @@ public:
 
     // Decompress one entry into memory and verify its size and CRC-32. The entry is a value
     // description: index and name locate it in this reader, even if it was obtained from
-    // another reader. A mismatched index or name reports invalid_argument. Check
-    // uncompressedSize first for untrusted archives; a size that cannot result from the
-    // compressed data is rejected without allocating.
-    [[nodiscard]] Result<std::vector<std::byte>> ReadBytes(const ZipEntry& entry) noexcept;
-    [[nodiscard]] Result<std::vector<std::byte>> ReadBytes(std::string_view name) noexcept;
+    // another reader. A mismatched index or name reports invalid_argument. maxEntrySize limits
+    // the declared uncompressed bytes and defaults to unlimited; set it for untrusted archives.
+    // Exceeding it reports LimitExceeded before allocation; a size that cannot result from the
+    // compressed data is also rejected without allocating. No entry yields more than declared.
+    [[nodiscard]] Result<std::vector<std::byte>> ReadBytes(
+        const ZipEntry& entry,
+        std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max()) noexcept;
+    [[nodiscard]] Result<std::vector<std::byte>> ReadBytes(
+        std::string_view name,
+        std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max()) noexcept;
     // Returns the raw bytes as a string, without encoding validation or newline conversion.
-    [[nodiscard]] Result<std::string> ReadText(const ZipEntry& entry) noexcept;
-    [[nodiscard]] Result<std::string> ReadText(std::string_view name) noexcept;
+    [[nodiscard]] Result<std::string> ReadText(
+        const ZipEntry& entry,
+        std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max()) noexcept;
+    [[nodiscard]] Result<std::string> ReadText(
+        std::string_view name,
+        std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max()) noexcept;
 
     // Streams one entry to a file whose parent directory exists, ignoring the entry name.
-    // Entry matching follows ReadBytes. A failed extraction removes the partial file.
+    // Entry matching follows ReadBytes. Exceeding maxEntrySize reports LimitExceeded without
+    // changing the destination. Other extraction failures remove any partial file.
     // Directory entries report is_a_directory.
     [[nodiscard]] Result<void> ExtractFile(
-        const ZipEntry& entry, const FilePath& destinationFile, bool overwrite = false) noexcept;
+        const ZipEntry& entry, const FilePath& destinationFile, bool overwrite = false,
+        std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max()) noexcept;
 
     // Extracts every entry below the destination, creating it if needed. Before anything is
     // written, the limits are checked and each entry must be readable and have a safe name:
@@ -136,7 +149,8 @@ public:
     // directory reports not_a_directory, and a link in place of a file is replaced or reports
     // file_exists. The executable bit is restored on POSIX; other metadata is not.
     // If extraction fails part way, entries already extracted are kept. This is not safe
-    // against other processes changing the destination concurrently.
+    // against other processes changing the destination concurrently. Limits default to
+    // unlimited and do not limit central directory parsing during Open.
     [[nodiscard]] Result<void> ExtractAll(
         const FilePath& destinationDirectory, const ZipExtractOptions& options = {}) noexcept;
 
