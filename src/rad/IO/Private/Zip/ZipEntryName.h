@@ -6,9 +6,6 @@
 namespace rad::detail
 {
 
-// Strict UTF-8: rejects overlong forms, surrogates, and values above U+10FFFF.
-[[nodiscard]] bool IsValidUtf8(std::string_view text) noexcept;
-
 // Converts stored name bytes to UTF-8 with '/' separators. Archives do not reliably flag
 // their encoding, so valid UTF-8 is kept and anything else is decoded as CP437.
 [[nodiscard]] std::string DecodeZipEntryName(std::string_view storedName);

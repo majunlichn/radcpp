@@ -6,6 +6,9 @@
 namespace rad
 {
 
+// Rejects overlong forms, surrogates, and values above U+10FFFF.
+[[nodiscard]] bool IsValidUtf8(std::string_view text) noexcept;
+
 [[nodiscard]] std::u16string Utf8ToUtf16(std::string_view value);
 [[nodiscard]] std::u16string Utf8ToUtf16(std::u8string_view value);
 [[nodiscard]] std::string Utf16ToUtf8(std::u16string_view value);

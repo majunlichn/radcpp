@@ -1,6 +1,7 @@
 #include <rad/Core/Unicode.h>
 
 #include <boost/locale/encoding_utf.hpp>
+#include <boost/locale/utf.hpp>
 
 namespace rad
 {
@@ -19,6 +20,21 @@ std::basic_string<ToChar> UtfToUtf(std::basic_string_view<FromChar> value)
 }
 
 } // namespace
+
+bool IsValidUtf8(std::string_view text) noexcept
+{
+    using namespace boost::locale::utf;
+    auto it = text.begin();
+    while (it != text.end())
+    {
+        const auto value = utf_traits<char>::decode(it, text.end());
+        if (value == illegal || value == incomplete)
+        {
+            return false;
+        }
+    }
+    return true;
+}
 
 std::u16string Utf8ToUtf16(std::string_view value)
 {

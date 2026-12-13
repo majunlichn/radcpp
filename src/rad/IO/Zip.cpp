@@ -4,6 +4,7 @@
 #include "Private/Zip/ZipStream.h"
 
 #include <rad/Core/Platform.h>
+#include <rad/Core/Unicode.h>
 #include <rad/IO/File.h>
 #include <rad/System/OS.h>
 
@@ -204,25 +205,14 @@ template <typename Function>
 
 [[nodiscard]] Result<std::string> NameToUtf8(const FilePath& name)
 {
-#if defined(RAD_OS_WINDOWS)
     try
     {
-        const auto& native = name.native();
-        return Success(
-            boost::locale::conv::utf_to_utf<char>(
-                native.data(), native.data() + native.size(), boost::locale::conv::stop));
+        return Success(ToUtf8(name));
     }
     catch (const boost::locale::conv::conversion_error&)
     {
         return Failure(std::errc::illegal_byte_sequence);
     }
-#else
-    if (!detail::IsValidUtf8(name.native()))
-    {
-        return Failure(std::errc::illegal_byte_sequence);
-    }
-    return Success(name.native());
-#endif
 }
 
 using DirectorySet = boost::unordered_flat_set<std::string, StringHash, std::equal_to<>>;
@@ -296,10 +286,10 @@ struct ZipReader::Impl
 
     ~Impl() noexcept
     {
-        if (m_zip != nullptr)
+        if (m_zipHandle != nullptr)
         {
-            mz_zip_close(m_zip);
-            mz_zip_delete(&m_zip);
+            mz_zip_close(m_zipHandle);
+            mz_zip_delete(&m_zipHandle);
         }
     }
 
@@ -321,7 +311,7 @@ struct ZipReader::Impl
     [[nodiscard]] Result<void> ExtractAll(const FilePath& root, const ZipExtractOptions& options);
 
     detail::ZipStream m_stream;
-    void* m_zip = nullptr;
+    void* m_zipHandle = nullptr;
     std::vector<ZipEntry> m_entries;
     std::vector<Record> m_records;
     // Views into m_entries, which never changes after loading.
@@ -331,18 +321,18 @@ struct ZipReader::Impl
 
 Result<void> ZipReader::Impl::Load()
 {
-    m_zip = mz_zip_create();
-    if (m_zip == nullptr)
+    m_zipHandle = mz_zip_create();
+    if (m_zipHandle == nullptr)
     {
         return Failure(std::errc::not_enough_memory);
     }
-    if (const auto status = mz_zip_open(m_zip, m_stream.Handle(), MZ_OPEN_MODE_READ);
+    if (const auto status = mz_zip_open(m_zipHandle, m_stream.Handle(), MZ_OPEN_MODE_READ);
         status != MZ_OK)
     {
         return Failure(ReadError(m_stream, status));
     }
     std::uint32_t directoryDisk = 0;
-    mz_zip_get_disk_number_with_cd(m_zip, &directoryDisk);
+    mz_zip_get_disk_number_with_cd(m_zipHandle, &directoryDisk);
     if (directoryDisk != 0)
     {
         return Failure(make_error_code(ZipErrc::Unsupported));
@@ -351,16 +341,16 @@ Result<void> ZipReader::Impl::Load()
     // Stop at the declared count so that data between the directory and its end record is
     // tolerated. The count is untrusted, so reserve no more than the archive could hold.
     std::uint64_t declaredCount = 0;
-    mz_zip_get_number_entry(m_zip, &declaredCount);
+    mz_zip_get_number_entry(m_zipHandle, &declaredCount);
     const auto capacity = std::min(declaredCount, m_stream.Size() / CentralHeaderSize);
     m_entries.reserve(static_cast<std::size_t>(capacity));
     m_records.reserve(static_cast<std::size_t>(capacity));
 
-    auto status = declaredCount == 0 ? MZ_OK : mz_zip_goto_first_entry(m_zip);
+    auto status = declaredCount == 0 ? MZ_OK : mz_zip_goto_first_entry(m_zipHandle);
     while (status == MZ_OK && m_entries.size() < declaredCount)
     {
         mz_zip_file* info = nullptr;
-        status = mz_zip_entry_get_info(m_zip, &info);
+        status = mz_zip_entry_get_info(m_zipHandle, &info);
         if (status != MZ_OK)
         {
             break;
@@ -368,7 +358,7 @@ Result<void> ZipReader::Impl::Load()
         AppendEntry(*info);
         if (m_entries.size() < declaredCount)
         {
-            status = mz_zip_goto_next_entry(m_zip);
+            status = mz_zip_goto_next_entry(m_zipHandle);
         }
     }
     if (status != MZ_OK)
@@ -403,8 +393,8 @@ void ZipReader::Impl::AppendEntry(const mz_zip_file& info)
     {
         entry.compression = ZipCompression::Deflate;
     }
-    entry.isSymlink = mz_zip_entry_is_symlink(m_zip) == MZ_OK;
-    entry.isDirectory = !entry.isSymlink && mz_zip_entry_is_dir(m_zip) == MZ_OK;
+    entry.isSymlink = mz_zip_entry_is_symlink(m_zipHandle) == MZ_OK;
+    entry.isDirectory = !entry.isSymlink && mz_zip_entry_is_dir(m_zipHandle) == MZ_OK;
     entry.isEncrypted = (info.flag & MZ_ZIP_FLAG_ENCRYPTED) != 0;
     if (entry.isDirectory && !entry.name.ends_with('/'))
     {
@@ -412,7 +402,7 @@ void ZipReader::Impl::AppendEntry(const mz_zip_file& info)
     }
 
     Record record;
-    record.directoryPosition = mz_zip_get_entry(m_zip);
+    record.directoryPosition = mz_zip_get_entry(m_zipHandle);
     const auto host = MZ_HOST_SYSTEM(info.version_madeby);
     record.isExecutable = (host == MZ_HOST_SYSTEM_UNIX || host == MZ_HOST_SYSTEM_OSX_DARWIN) &&
                           ((info.external_fa >> 16) & 0111) != 0;
@@ -456,10 +446,10 @@ Result<void> ZipReader::Impl::OpenEntry(std::size_t index) noexcept
     {
         return checked;
     }
-    auto status = mz_zip_goto_entry(m_zip, m_records[index].directoryPosition);
+    auto status = mz_zip_goto_entry(m_zipHandle, m_records[index].directoryPosition);
     if (status == MZ_OK)
     {
-        status = mz_zip_entry_read_open(m_zip, 0, nullptr);
+        status = mz_zip_entry_read_open(m_zipHandle, 0, nullptr);
     }
     if (status != MZ_OK)
     {
@@ -477,16 +467,16 @@ Result<void> ZipReader::Impl::FinishEntry(std::size_t index) noexcept
     {
         // Also lets the decompressor consume the end of its stream.
         std::byte extra{};
-        excess = mz_zip_entry_read(m_zip, &extra, 1);
+        excess = mz_zip_entry_read(m_zipHandle, &extra, 1);
     }
     // minizip-ng verifies the CRC only if the entry consumed exactly its compressed size.
     std::int64_t consumedSize = -1;
     if (void* compressStream = nullptr;
-        mz_zip_entry_get_compress_stream(m_zip, &compressStream) == MZ_OK)
+        mz_zip_entry_get_compress_stream(m_zipHandle, &compressStream) == MZ_OK)
     {
         mz_stream_get_prop_int64(compressStream, MZ_STREAM_PROP_TOTAL_IN, &consumedSize);
     }
-    const auto status = mz_zip_entry_close(m_zip);
+    const auto status = mz_zip_entry_close(m_zipHandle);
 
     if (excess < 0 || status != MZ_OK)
     {
@@ -513,16 +503,16 @@ Result<void> ZipReader::Impl::Decompress(std::size_t index, Target&& target)
     }
     struct EntryCloser
     {
-        void* m_zip;
+        void* m_zipHandle;
 
         ~EntryCloser() noexcept
         {
-            if (m_zip != nullptr)
+            if (m_zipHandle != nullptr)
             {
-                mz_zip_entry_close(m_zip);
+                mz_zip_entry_close(m_zipHandle);
             }
         }
-    } closer{m_zip};
+    } closer{m_zipHandle};
 
     auto remaining = m_entries[index].uncompressedSize;
     while (remaining > 0)
@@ -530,7 +520,7 @@ Result<void> ZipReader::Impl::Decompress(std::size_t index, Target&& target)
         const Span<std::byte> buffer = target.Next(remaining);
         const auto request = static_cast<std::int32_t>(
             std::min<std::uint64_t>({buffer.size(), remaining, MaximumTransferSize}));
-        const auto count = mz_zip_entry_read(m_zip, buffer.data(), request);
+        const auto count = mz_zip_entry_read(m_zipHandle, buffer.data(), request);
         if (count <= 0)
         {
             // The data ended before the declared size.
@@ -543,7 +533,7 @@ Result<void> ZipReader::Impl::Decompress(std::size_t index, Target&& target)
         }
         remaining -= static_cast<std::uint64_t>(count);
     }
-    closer.m_zip = nullptr;
+    closer.m_zipHandle = nullptr;
     return FinishEntry(index);
 }
 
@@ -1006,7 +996,7 @@ struct ZipWriter::Impl
     [[nodiscard]] bool IsOwnArchive(const FilePath& path) const;
 
     detail::ZipStream m_stream;
-    void* m_zip = nullptr;
+    void* m_zipHandle = nullptr;
     FilePath m_destination;
     FilePath m_temporary; // Empty once committed or removed.
     ZipWriteOptions m_options;
@@ -1018,12 +1008,12 @@ struct ZipWriter::Impl
 
 void ZipWriter::Impl::Discard() noexcept
 {
-    if (m_zip != nullptr)
+    if (m_zipHandle != nullptr)
     {
         // Closing would write the central directory; fail the stream so that it does not.
         m_stream.Fail(std::make_error_code(std::errc::operation_canceled));
-        mz_zip_close(m_zip);
-        mz_zip_delete(&m_zip);
+        mz_zip_close(m_zipHandle);
+        mz_zip_delete(&m_zipHandle);
     }
     static_cast<void>(m_stream.CloseFile());
     if (!m_temporary.empty())
@@ -1040,8 +1030,8 @@ Result<void> ZipWriter::Impl::Commit()
     {
         return Failure(m_error);
     }
-    const auto status = mz_zip_close(m_zip);
-    mz_zip_delete(&m_zip);
+    const auto status = mz_zip_close(m_zipHandle);
+    mz_zip_delete(&m_zipHandle);
     if (status != MZ_OK || m_stream.Error())
     {
         return Failure(WriteError(m_stream, status));
@@ -1057,7 +1047,7 @@ Result<void> ZipWriter::Impl::Commit()
 
 Result<void> ZipWriter::Impl::ValidateName(std::string_view name) noexcept
 {
-    if (!detail::IsValidUtf8(name))
+    if (!IsValidUtf8(name))
     {
         return Failure(std::errc::illegal_byte_sequence);
     }
@@ -1153,7 +1143,7 @@ Result<void> ZipWriter::Impl::BeginEntry(
     }
 
     const auto level = static_cast<std::int16_t>(store ? 0 : m_options.level);
-    if (const auto status = mz_zip_entry_write_open(m_zip, &info, level, 0, nullptr);
+    if (const auto status = mz_zip_entry_write_open(m_zipHandle, &info, level, 0, nullptr);
         status != MZ_OK || m_stream.Error())
     {
         return Failure(WriteError(m_stream, status));
@@ -1166,7 +1156,7 @@ Result<void> ZipWriter::Impl::WriteData(Span<const std::byte> data) noexcept
     while (!data.empty())
     {
         const auto count = static_cast<std::int32_t>(std::min(data.size(), MaximumTransferSize));
-        const auto written = mz_zip_entry_write(m_zip, data.data(), count);
+        const auto written = mz_zip_entry_write(m_zipHandle, data.data(), count);
         if (written != count || m_stream.Error())
         {
             return Failure(WriteError(m_stream, written));
@@ -1179,7 +1169,7 @@ Result<void> ZipWriter::Impl::WriteData(Span<const std::byte> data) noexcept
 Result<void> ZipWriter::Impl::EndEntry() noexcept
 {
     // minizip-ng ignores a failure to flush the end of the entry; the stream remembers it.
-    if (const auto status = mz_zip_entry_close(m_zip); status != MZ_OK || m_stream.Error())
+    if (const auto status = mz_zip_entry_close(m_zipHandle); status != MZ_OK || m_stream.Error())
     {
         return Failure(WriteError(m_stream, status));
     }
@@ -1465,16 +1455,16 @@ Result<void> ZipWriter::Open(const FilePath& path, const ZipWriteOptions& defaul
             impl->m_stream.Attach(std::move(temporary.value()), 0);
             impl->m_destination = std::move(destination);
             impl->m_options = defaults;
-            impl->m_zip = mz_zip_create();
-            if (impl->m_zip == nullptr)
+            impl->m_zipHandle = mz_zip_create();
+            if (impl->m_zipHandle == nullptr)
             {
                 return Failure(std::errc::not_enough_memory);
             }
             // The file is seekable, so sizes go into the headers instead of trailing records.
-            mz_zip_set_data_descriptor(impl->m_zip, 0);
-            mz_zip_set_version_madeby(impl->m_zip, VersionMadeBy);
+            mz_zip_set_data_descriptor(impl->m_zipHandle, 0);
+            mz_zip_set_version_madeby(impl->m_zipHandle, VersionMadeBy);
             if (const auto opened =
-                    mz_zip_open(impl->m_zip, impl->m_stream.Handle(), MZ_OPEN_MODE_WRITE);
+                    mz_zip_open(impl->m_zipHandle, impl->m_stream.Handle(), MZ_OPEN_MODE_WRITE);
                 opened != MZ_OK)
             {
                 return Failure(WriteError(impl->m_stream, opened));

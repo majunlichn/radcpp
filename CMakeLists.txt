@@ -166,6 +166,7 @@ set(RAD_TEST_SOURCES
     src/rad/Core/Base64.test.cpp
     src/rad/Core/BFloat16.test.cpp
     src/rad/Core/Crc.test.cpp
+    src/rad/Core/FilePath.test.cpp
     src/rad/Core/Float.test.cpp
     src/rad/Core/Float8.test.cpp
     src/rad/Core/Flags.test.cpp

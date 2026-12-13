@@ -110,9 +110,11 @@ public:
     // Exact, case-sensitive match. If the archive repeats a name, returns the last entry.
     [[nodiscard]] const ZipEntry* Find(std::string_view name) const noexcept;
 
-    // Decompress one entry into memory and verify its size and CRC-32. Check uncompressedSize
-    // first for untrusted archives; a size that cannot result from the compressed data is
-    // rejected without allocating. An entry from another reader reports invalid_argument.
+    // Decompress one entry into memory and verify its size and CRC-32. The entry is a value
+    // description: index and name locate it in this reader, even if it was obtained from
+    // another reader. A mismatched index or name reports invalid_argument. Check
+    // uncompressedSize first for untrusted archives; a size that cannot result from the
+    // compressed data is rejected without allocating.
     [[nodiscard]] Result<std::vector<std::byte>> ReadBytes(const ZipEntry& entry) noexcept;
     [[nodiscard]] Result<std::vector<std::byte>> ReadBytes(std::string_view name) noexcept;
     // Returns the raw bytes as a string, without encoding validation or newline conversion.
@@ -120,7 +122,8 @@ public:
     [[nodiscard]] Result<std::string> ReadText(std::string_view name) noexcept;
 
     // Streams one entry to a file whose parent directory exists, ignoring the entry name.
-    // A failed extraction removes the partial file. Directory entries report is_a_directory.
+    // Entry matching follows ReadBytes. A failed extraction removes the partial file.
+    // Directory entries report is_a_directory.
     [[nodiscard]] Result<void> ExtractFile(
         const ZipEntry& entry, const FilePath& destinationFile, bool overwrite = false) noexcept;
 

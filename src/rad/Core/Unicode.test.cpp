@@ -4,6 +4,18 @@
 
 #include <string>
 
+TEST(Unicode, ValidatesUtf8)
+{
+    EXPECT_TRUE(rad::IsValidUtf8("Hello, \xCF\x80 \xF0\x9F\x98\x80"));
+    EXPECT_TRUE(rad::IsValidUtf8(""));
+
+    EXPECT_FALSE(rad::IsValidUtf8("\x80"));
+    EXPECT_FALSE(rad::IsValidUtf8("\xC0\x80"));
+    EXPECT_FALSE(rad::IsValidUtf8("\xED\xA0\x80"));
+    EXPECT_FALSE(rad::IsValidUtf8("\xF4\x90\x80\x80"));
+    EXPECT_FALSE(rad::IsValidUtf8("\xF0\x9F\x98"));
+}
+
 TEST(Unicode, EncodingConversions)
 {
     const std::string str = "Hello, \xCF\x80 \xF0\x9F\x98\x80";

@@ -555,6 +555,11 @@ TEST(ZipReader, LooksUpEntries)
         ASSERT_TRUE(otherReader.OpenMemory(other));
         ASSERT_NO_FATAL_FAILURE(
             ExpectError(reader.ReadText(otherReader.Entries()[0]), std::errc::invalid_argument));
+        const auto otherMatching =
+            MakeArchive(directory.path / "matching.zip", {{"a.txt", "other"}});
+        rad::ZipReader matchingReader;
+        ASSERT_TRUE(matchingReader.OpenMemory(otherMatching));
+        EXPECT_EQ(reader.ReadText(matchingReader.Entries()[0]).value(), "A");
         rad::ZipEntry outOfRange = reader.Entries()[1];
         outOfRange.index = 2;
         ASSERT_NO_FATAL_FAILURE(
