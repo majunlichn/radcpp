@@ -555,11 +555,6 @@ TEST(ZipReader, LooksUpEntries)
         ASSERT_TRUE(otherReader.OpenMemory(other));
         ASSERT_NO_FATAL_FAILURE(
             ExpectError(reader.ReadText(otherReader.Entries()[0]), std::errc::invalid_argument));
-        const auto otherMatching =
-            MakeArchive(directory.path / "matching.zip", {{"a.txt", "other"}});
-        rad::ZipReader matchingReader;
-        ASSERT_TRUE(matchingReader.OpenMemory(otherMatching));
-        EXPECT_EQ(reader.ReadText(matchingReader.Entries()[0]).value(), "A");
         rad::ZipEntry outOfRange = reader.Entries()[1];
         outOfRange.index = 2;
         ASSERT_NO_FATAL_FAILURE(
@@ -849,13 +844,9 @@ TEST(ZipReader, ExtractAll)
         options.maxTotalSize = totalSize - 1;
         ASSERT_NO_FATAL_FAILURE(
             ExpectError(reader.ExtractAll(destination, options), ZipErrc::LimitExceeded));
-        options.maxTotalSize = totalSize;
-        options.maxEntryCount = reader.Entries().size() - 1;
-        ASSERT_NO_FATAL_FAILURE(
-            ExpectError(reader.ExtractAll(destination, options), ZipErrc::LimitExceeded));
         EXPECT_FALSE(std::filesystem::exists(destination));
 
-        options.maxEntryCount = reader.Entries().size();
+        options.maxTotalSize = totalSize;
         ASSERT_TRUE(reader.ExtractAll(destination, options));
         EXPECT_EQ(ReadTree(destination), expected);
     }
@@ -1063,7 +1054,7 @@ TEST(ZipReader, ExtractFile)
         ASSERT_NO_FATAL_FAILURE(
             ExpectError(reader.ExtractFile(other, destination), std::errc::file_exists));
         EXPECT_TRUE(ReadFile(destination) == text);
-        ASSERT_TRUE(reader.ExtractFile(other, destination, /*overwrite=*/true));
+        ASSERT_TRUE(reader.ExtractFile(other, destination, {.overwrite = true}));
         EXPECT_EQ(ReadFile(destination), "B");
         ASSERT_NO_FATAL_FAILURE(ExpectError(
             reader.ExtractFile(entry, directory.path / "missing" / "a.txt"),
@@ -1075,16 +1066,38 @@ TEST(ZipReader, ExtractFile)
         auto copy = entry;
         copy.uncompressedSize = 0;
         ASSERT_NO_FATAL_FAILURE(ExpectError(
-            reader.ExtractFile(copy, destination, true, text.size() - 1), ZipErrc::LimitExceeded));
+            reader.ExtractFile(
+                copy, destination, {.overwrite = true, .maxEntrySize = text.size() - 1}),
+            ZipErrc::LimitExceeded));
         EXPECT_EQ(ReadFile(destination), "B");
         const auto missing = directory.path / "too-large.bin";
-        ASSERT_NO_FATAL_FAILURE(
-            ExpectError(reader.ExtractFile(entry, missing, false, 0), ZipErrc::LimitExceeded));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(
+            reader.ExtractFile(entry, missing, {.maxEntrySize = 0}), ZipErrc::LimitExceeded));
         EXPECT_FALSE(std::filesystem::exists(missing));
-        ASSERT_TRUE(reader.ExtractFile(entry, destination, true, text.size()));
+        ASSERT_TRUE(reader.ExtractFile(
+            entry, destination, {.overwrite = true, .maxEntrySize = text.size()}));
         EXPECT_EQ(ReadFile(destination), text);
-        ASSERT_TRUE(reader.ExtractFile(*reader.Find("empty"), destination, true, 0));
+        ASSERT_TRUE(reader.ExtractFile(
+            *reader.Find("empty"), destination, {.overwrite = true, .maxEntrySize = 0}));
         EXPECT_TRUE(ReadFile(destination).empty());
+    }
+
+    // A symbolic link entry is extracted only on request, as a file holding its target.
+    {
+        auto linkArchive = MakeArchive(directory.path / "link.zip", {{"link", "some/target"}});
+        const auto link = CentralHeader(linkArchive, 0);
+        SetField(linkArchive, link + CentralVersionMadeBy + 1, 1, 3);
+        SetField(linkArchive, link + CentralExternalAttributes, 4, 0120777U << 16);
+        rad::ZipReader linkReader;
+        ASSERT_TRUE(linkReader.OpenMemory(linkArchive));
+        const auto linkDestination = directory.path / "link.bin";
+        ASSERT_NO_FATAL_FAILURE(ExpectError(
+            linkReader.ExtractFile(linkReader.Entries()[0], linkDestination),
+            ZipErrc::Unsupported));
+        EXPECT_FALSE(std::filesystem::exists(linkDestination));
+        ASSERT_TRUE(linkReader.ExtractFile(
+            linkReader.Entries()[0], linkDestination, {.extractSymlinksAsFiles = true}));
+        EXPECT_EQ(ReadFile(linkDestination), "some/target");
     }
 
     // A failed extraction leaves no partial file, even after replacing an old one.
@@ -1093,7 +1106,8 @@ TEST(ZipReader, ExtractFile)
         damaged[EntryData(damaged, 0) + 200] ^= std::byte{0x40};
         rad::ZipReader damagedReader;
         ASSERT_TRUE(damagedReader.OpenMemory(damaged));
-        EXPECT_FALSE(damagedReader.ExtractFile(damagedReader.Entries()[0], destination, true));
+        EXPECT_FALSE(damagedReader.ExtractFile(
+            damagedReader.Entries()[0], destination, {.overwrite = true}));
         EXPECT_FALSE(std::filesystem::exists(destination));
     }
 

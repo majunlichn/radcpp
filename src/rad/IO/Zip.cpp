@@ -688,10 +688,6 @@ Result<void> ZipReader::Impl::ExtractAll(const FilePath& root, const ZipExtractO
     }
 
     // Validate the whole archive before touching the destination.
-    if (m_entries.size() > options.maxEntryCount)
-    {
-        return Failure(make_error_code(ZipErrc::LimitExceeded));
-    }
     std::uint64_t totalSize = 0;
     for (const auto& entry : m_entries)
     {
@@ -907,8 +903,8 @@ Result<std::string> ZipReader::ReadText(std::string_view name, std::uint64_t max
 }
 
 Result<void> ZipReader::ExtractFile(
-    const ZipEntry& entry, const FilePath& destinationFile, bool overwrite,
-    std::uint64_t maxEntrySize) noexcept
+    const ZipEntry& entry, const FilePath& destinationFile,
+    const ZipExtractOptions& options) noexcept
 {
     return Guarded(
         [&]() -> Result<void>
@@ -922,9 +918,6 @@ Result<void> ZipReader::ExtractFile(
             {
                 return Failure(index.error());
             }
-            ZipExtractOptions options;
-            options.overwrite = overwrite;
-            options.maxEntrySize = maxEntrySize;
             return m_impl->ExtractToFile(index.value(), destinationFile, options);
         });
 }
@@ -1419,14 +1412,14 @@ ZipWriter::~ZipWriter() noexcept = default;
 ZipWriter::ZipWriter(ZipWriter&& other) noexcept = default;
 ZipWriter& ZipWriter::operator=(ZipWriter&& other) noexcept = default;
 
-Result<void> ZipWriter::Open(const FilePath& path, const ZipWriteOptions& defaults) noexcept
+Result<void> ZipWriter::Open(const FilePath& path, const ZipWriteOptions& options) noexcept
 {
     return Guarded(
         [&]() -> Result<void>
         {
-            const bool validOptions = (defaults.compression == ZipCompression::Store ||
-                                       defaults.compression == ZipCompression::Deflate) &&
-                                      defaults.level >= 1 && defaults.level <= 9;
+            const bool validOptions = (options.compression == ZipCompression::Store ||
+                                       options.compression == ZipCompression::Deflate) &&
+                                      options.level >= 1 && options.level <= 9;
             if (!validOptions || !IsValidPath(path) || !path.has_filename())
             {
                 return Failure(std::errc::invalid_argument);
@@ -1466,7 +1459,7 @@ Result<void> ZipWriter::Open(const FilePath& path, const ZipWriteOptions& defaul
             impl->m_temporary = temporary.value().Path();
             impl->m_stream.Attach(std::move(temporary.value()), 0);
             impl->m_destination = std::move(destination);
-            impl->m_options = defaults;
+            impl->m_options = options;
             impl->m_zipHandle = mz_zip_create();
             if (impl->m_zipHandle == nullptr)
             {

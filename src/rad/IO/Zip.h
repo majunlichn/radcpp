@@ -42,7 +42,7 @@ enum class ZipCompression
 };
 
 // Describes one central directory record. Sizes and the checksum are as declared by the
-// archive; reading verifies them.
+// archive; reading verifies them. Pass an entry only to the reader it came from.
 struct ZipEntry
 {
     // UTF-8 with '/' separators; directories end with '/'. Names that are valid UTF-8 are
@@ -62,27 +62,30 @@ struct ZipEntry
     bool isEncrypted = false;
 };
 
+// Options for ZipReader::ExtractAll and ExtractFile. Limits default to unlimited; set them
+// for untrusted archives.
 struct ZipExtractOptions
 {
     // Replace existing files and links. Otherwise an existing path reports file_exists.
     bool overwrite = false;
     // Best effort; a failure to set the time does not fail the extraction.
     bool restoreModifiedTime = true;
+    // Write a symbolic link entry as a regular file containing the link target path,
+    // instead of reporting Unsupported.
+    bool extractSymlinksAsFiles = false;
     // Limit on each file's declared uncompressed size, checked before anything is written.
     std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max();
-    // Limits on the total declared uncompressed size of files and the number of entries,
-    // including directories. Checked before anything is written.
+
+    // The remaining options apply to ExtractAll only.
+    // Limit on the total declared uncompressed size of files, checked before anything is
+    // written.
     std::uint64_t maxTotalSize = std::numeric_limits<std::uint64_t>::max();
-    std::uint64_t maxEntryCount = std::numeric_limits<std::uint64_t>::max();
-    // The next two options trade strictness for the leniency of Python's zipfile.
     // Rewrite unsafe names instead of failing: empty, "." and ".." segments are dropped and
     // control characters become '_'. On Windows a leading drive is dropped, forbidden
     // characters become '_', trailing dots and spaces are removed, and device names get a
     // '_' prefix. Entries whose name becomes empty are skipped. Distinct entries can map to
     // the same path, which then follows the overwrite option.
     bool sanitizeEntryNames = false;
-    // Write a symbolic link entry as a regular file containing the link target path.
-    bool extractSymlinksAsFiles = false;
 };
 
 // Reads a ZIP archive, including Zip64. Entries are stored or deflated. Move-only;
@@ -112,12 +115,12 @@ public:
     // Exact, case-sensitive match. If the archive repeats a name, returns the last entry.
     [[nodiscard]] const ZipEntry* Find(std::string_view name) const noexcept;
 
-    // Decompress one entry into memory and verify its size and CRC-32. The entry is a value
-    // description: index and name locate it in this reader, even if it was obtained from
-    // another reader. A mismatched index or name reports invalid_argument. maxEntrySize limits
-    // the declared uncompressed bytes and defaults to unlimited; set it for untrusted archives.
-    // Exceeding it reports LimitExceeded before allocation; a size that cannot result from the
-    // compressed data is also rejected without allocating. No entry yields more than declared.
+    // Decompress one entry into memory and verify its size and CRC-32. The entry must come
+    // from this reader's Entries() or Find(); one that does not match reports
+    // invalid_argument. maxEntrySize limits the declared uncompressed bytes and defaults to
+    // unlimited; set it for untrusted archives. Exceeding it reports LimitExceeded before
+    // allocation; a size that cannot result from the compressed data is also rejected
+    // without allocating. No entry yields more than declared.
     [[nodiscard]] Result<std::vector<std::byte>> ReadBytes(
         const ZipEntry& entry,
         std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max()) noexcept;
@@ -133,12 +136,12 @@ public:
         std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max()) noexcept;
 
     // Streams one entry to a file whose parent directory exists, ignoring the entry name.
-    // Entry matching follows ReadBytes. Exceeding maxEntrySize reports LimitExceeded without
-    // changing the destination. Other extraction failures remove any partial file.
-    // Directory entries report is_a_directory.
+    // The entry must come from this reader, as for ReadBytes. Exceeding maxEntrySize reports
+    // LimitExceeded without changing the destination. Other extraction failures remove any
+    // partial file. Directory entries report is_a_directory.
     [[nodiscard]] Result<void> ExtractFile(
-        const ZipEntry& entry, const FilePath& destinationFile, bool overwrite = false,
-        std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max()) noexcept;
+        const ZipEntry& entry, const FilePath& destinationFile,
+        const ZipExtractOptions& options = {}) noexcept;
 
     // Extracts every entry below the destination, creating it if needed. Before anything is
     // written, the limits are checked and each entry must be readable and have a safe name:
@@ -149,8 +152,8 @@ public:
     // directory reports not_a_directory, and a link in place of a file is replaced or reports
     // file_exists. The executable bit is restored on POSIX; other metadata is not.
     // If extraction fails part way, entries already extracted are kept. This is not safe
-    // against other processes changing the destination concurrently. Limits default to
-    // unlimited and do not limit central directory parsing during Open.
+    // against other processes changing the destination concurrently. The limits do not
+    // limit central directory parsing during Open.
     [[nodiscard]] Result<void> ExtractAll(
         const FilePath& destinationDirectory, const ZipExtractOptions& options = {}) noexcept;
 
@@ -190,7 +193,7 @@ public:
     // invalid_argument, and an existing directory is_a_directory. On failure the writer
     // keeps its current archive; on success an unfinished one is discarded.
     [[nodiscard]] Result<void> Open(
-        const FilePath& path, const ZipWriteOptions& defaults = {}) noexcept;
+        const FilePath& path, const ZipWriteOptions& options = {}) noexcept;
     // Finishes the archive and replaces the destination. Always leaves the writer closed.
     [[nodiscard]] Result<void> Close() noexcept;
     [[nodiscard]] bool IsOpen() const noexcept;
