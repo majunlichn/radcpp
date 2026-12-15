@@ -3,7 +3,6 @@
 #include <rad/Core/Span.h>
 
 #include <algorithm>
-#include <cctype>
 #include <format>
 #include <functional>
 #include <iterator>
@@ -22,20 +21,62 @@ enum class HexCase
     Upper,
 };
 
+// Character classifiers and converters use deterministic ASCII byte semantics.
+[[nodiscard]] constexpr bool IsAsciiSpace(char value) noexcept
+{
+    return value == ' ' || (value >= '\t' && value <= '\r');
+}
+
+[[nodiscard]] constexpr bool IsAsciiDigit(char value) noexcept
+{
+    return value >= '0' && value <= '9';
+}
+
+[[nodiscard]] constexpr bool IsAsciiAlpha(char value) noexcept
+{
+    return (value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z');
+}
+
+[[nodiscard]] constexpr bool IsAsciiAlnum(char value) noexcept
+{
+    return IsAsciiAlpha(value) || IsAsciiDigit(value);
+}
+
+[[nodiscard]] constexpr char ToAsciiLower(char value) noexcept
+{
+    return (value >= 'A' && value <= 'Z') ? static_cast<char>(value + ('a' - 'A')) : value;
+}
+
+[[nodiscard]] constexpr char ToAsciiUpper(char value) noexcept
+{
+    return (value >= 'a' && value <= 'z') ? static_cast<char>(value - ('a' - 'A')) : value;
+}
+
 [[nodiscard]] std::vector<std::string> StrSplit(
     std::string_view value, std::string_view delimiters, bool skipEmpty = false);
 [[nodiscard]] std::string StrReplaceAll(
     std::string_view value, std::string_view search, std::string_view replacement);
 [[nodiscard]] bool StrEqual(std::string_view lhs, std::string_view rhs) noexcept;
-[[nodiscard]] bool StrCaseEqual(std::string_view lhs, std::string_view rhs);
+
+// Compares strings case-insensitively for ASCII letters only. Other bytes are compared unchanged.
+[[nodiscard]] bool StrCaseEqual(std::string_view lhs, std::string_view rhs) noexcept;
 [[nodiscard]] int StrCmp(std::string_view lhs, std::string_view rhs) noexcept;
+
+// Compares strings case-insensitively for ASCII letters only. Other bytes are compared unchanged.
 [[nodiscard]] int StrCaseCmp(std::string_view lhs, std::string_view rhs) noexcept;
+
+// Converts ASCII letters only and leaves other bytes unchanged.
 [[nodiscard]] std::string StrUpper(std::string_view value);
+
+// Converts ASCII letters only and leaves other bytes unchanged.
 [[nodiscard]] std::string StrLower(std::string_view value);
+
+// Removes ASCII whitespace: space, tab, newline, vertical tab, form feed, and carriage return.
 [[nodiscard]] std::string StrTrim(std::string_view value);
 [[nodiscard]] std::string ToHexString(
     Span<const std::byte> bytes, HexCase letterCase = HexCase::Lower);
-// Accepts "1"/"true"/"on" and "0"/"false"/"off" (case-insensitive, trimmed).
+
+// Accepts "1"/"true"/"on" and "0"/"false"/"off" after ASCII case conversion and trimming.
 [[nodiscard]] std::optional<bool> StrToBool(std::string_view value);
 
 // Validates the ASCII preferred host-name syntax in RFC 1035 section 2.3.1; no DNS lookup.
@@ -96,13 +137,7 @@ struct StringLessCaseInsensitive
 
     bool operator()(std::string_view left, std::string_view right) const
     {
-        return std::ranges::lexicographical_compare(
-            left, right,
-            [](char a, char b)
-            {
-                return std::tolower(static_cast<unsigned char>(a)) <
-                       std::tolower(static_cast<unsigned char>(b));
-            });
+        return StrCaseCmp(left, right) < 0;
     }
 };
 

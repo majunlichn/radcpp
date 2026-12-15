@@ -10,6 +10,60 @@
 #include <string>
 #include <vector>
 
+TEST(String, AsciiClassification)
+{
+    for (char value = '0'; value <= '9'; ++value)
+    {
+        EXPECT_TRUE(rad::IsAsciiDigit(value));
+        EXPECT_TRUE(rad::IsAsciiAlnum(value));
+        EXPECT_FALSE(rad::IsAsciiAlpha(value));
+    }
+    for (char value = 'A'; value <= 'Z'; ++value)
+    {
+        EXPECT_TRUE(rad::IsAsciiAlpha(value));
+        EXPECT_TRUE(rad::IsAsciiAlnum(value));
+        EXPECT_FALSE(rad::IsAsciiDigit(value));
+    }
+    for (char value = 'a'; value <= 'z'; ++value)
+    {
+        EXPECT_TRUE(rad::IsAsciiAlpha(value));
+        EXPECT_TRUE(rad::IsAsciiAlnum(value));
+        EXPECT_FALSE(rad::IsAsciiDigit(value));
+    }
+
+    for (char value : std::string_view{" \t\n\v\f\r"})
+    {
+        EXPECT_TRUE(rad::IsAsciiSpace(value));
+    }
+    EXPECT_FALSE(rad::IsAsciiSpace('\0'));
+    EXPECT_FALSE(rad::IsAsciiSpace(static_cast<char>(0xA0)));
+    EXPECT_FALSE(rad::IsAsciiDigit(static_cast<char>(0xB2)));
+    EXPECT_FALSE(rad::IsAsciiAlpha(static_cast<char>(0xE9)));
+    EXPECT_FALSE(rad::IsAsciiAlnum(static_cast<char>(0xFF)));
+
+    static_assert(rad::IsAsciiSpace(' '));
+    static_assert(rad::IsAsciiDigit('7'));
+    static_assert(rad::IsAsciiAlpha('Z'));
+    static_assert(rad::IsAsciiAlnum('a'));
+}
+
+TEST(String, AsciiCaseConversion)
+{
+    EXPECT_EQ(rad::ToAsciiLower('A'), 'a');
+    EXPECT_EQ(rad::ToAsciiLower('Z'), 'z');
+    EXPECT_EQ(rad::ToAsciiLower('a'), 'a');
+    EXPECT_EQ(rad::ToAsciiLower('0'), '0');
+    EXPECT_EQ(rad::ToAsciiUpper('a'), 'A');
+    EXPECT_EQ(rad::ToAsciiUpper('z'), 'Z');
+    EXPECT_EQ(rad::ToAsciiUpper('A'), 'A');
+    EXPECT_EQ(rad::ToAsciiUpper('0'), '0');
+    EXPECT_EQ(rad::ToAsciiLower(static_cast<char>(0xC0)), static_cast<char>(0xC0));
+    EXPECT_EQ(rad::ToAsciiUpper(static_cast<char>(0xE0)), static_cast<char>(0xE0));
+
+    static_assert(rad::ToAsciiLower('F') == 'f');
+    static_assert(rad::ToAsciiUpper('f') == 'F');
+}
+
 TEST(String, Split)
 {
     EXPECT_EQ(
@@ -54,6 +108,8 @@ TEST(String, CaseInsensitiveEqual)
     EXPECT_TRUE(rad::StrCaseEqual("ALPHA", "alpha"));
     EXPECT_FALSE(rad::StrCaseEqual("alpha", "alphabet"));
     EXPECT_FALSE(rad::StrCaseEqual("alpha", "beta"));
+    EXPECT_TRUE(rad::StrCaseEqual("\xC0", "\xC0"));
+    EXPECT_FALSE(rad::StrCaseEqual("\xC0", "\xE0"));
 
     const std::string embeddedNull{"alpha\0tail", 10};
     EXPECT_TRUE(
@@ -85,6 +141,7 @@ TEST(String, CaseInsensitiveCompare)
     EXPECT_GT(rad::StrCaseCmp("beta", "alpha"), 0);
     EXPECT_LT(rad::StrCaseCmp("alpha", "alphabet"), 0);
     EXPECT_GT(rad::StrCaseCmp("alphabet", "alpha"), 0);
+    EXPECT_LT(rad::StrCaseCmp("\x80", "\xFF"), 0);
 
     const std::string nonNullTerminated = "alphabet";
     EXPECT_EQ(rad::StrCaseCmp(std::string_view{nonNullTerminated.data(), 5}, "ALPHA"), 0);
@@ -102,6 +159,7 @@ TEST(String, ToUpper)
     EXPECT_EQ(rad::StrUpper("Alpha Beta 123!"), "ALPHA BETA 123!");
     EXPECT_EQ(rad::StrUpper("ALPHA"), "ALPHA");
     EXPECT_EQ(rad::StrUpper(""), "");
+    EXPECT_EQ(rad::StrUpper("\xC0\xE0"), "\xC0\xE0");
 }
 
 TEST(String, ToLower)
@@ -109,6 +167,7 @@ TEST(String, ToLower)
     EXPECT_EQ(rad::StrLower("Alpha Beta 123!"), "alpha beta 123!");
     EXPECT_EQ(rad::StrLower("alpha"), "alpha");
     EXPECT_EQ(rad::StrLower(""), "");
+    EXPECT_EQ(rad::StrLower("\xC0\xE0"), "\xC0\xE0");
 }
 
 TEST(String, Trim)
@@ -117,6 +176,7 @@ TEST(String, Trim)
     EXPECT_EQ(rad::StrTrim("alpha  beta"), "alpha  beta");
     EXPECT_EQ(rad::StrTrim(" \t\r\n"), "");
     EXPECT_EQ(rad::StrTrim("alpha"), "alpha");
+    EXPECT_EQ(rad::StrTrim("\xA0" "alpha\xA0"), "\xA0" "alpha\xA0");
 }
 
 TEST(String, RangeToString)
@@ -412,6 +472,8 @@ TEST(StringLessCaseInsensitive, OrderingAndHeterogeneousLookup)
     EXPECT_TRUE(less("alpha", "beta"));
     EXPECT_FALSE(less("alpha", "ALPHA"));
     EXPECT_FALSE(less("ALPHA", "alpha"));
+    EXPECT_TRUE(less("\x80", "\xFF"));
+    EXPECT_FALSE(less("\xFF", "\x80"));
 
     std::set<std::string, rad::StringLessCaseInsensitive> values = {"alpha", "beta"};
     EXPECT_NE(values.find(std::string_view{"ALPHA"}), values.end());

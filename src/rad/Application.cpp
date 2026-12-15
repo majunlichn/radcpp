@@ -2,6 +2,7 @@
 
 #include <rad/Core/Memory.h>
 #include <rad/Core/Platform.h>
+#include <rad/Core/String.h>
 #include <rad/Diagnostics/Exception.h>
 #include <rad/Diagnostics/StackTrace.h>
 #include <rad/IO/Logging.h>
@@ -12,7 +13,6 @@
 #include <boost/nowide/filesystem.hpp>
 
 #include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <clocale>
 #include <cstdlib>
@@ -45,8 +45,7 @@ bool IsUtf8Locale(std::string_view name)
 {
     std::string normalized(name);
     std::transform(
-        normalized.begin(), normalized.end(), normalized.begin(),
-        [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
+        normalized.begin(), normalized.end(), normalized.begin(), ToAsciiLower);
     return normalized.find("utf-8") != std::string::npos ||
            normalized.find("utf8") != std::string::npos;
 }

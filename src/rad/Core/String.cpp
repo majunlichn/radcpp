@@ -1,14 +1,10 @@
 #include <rad/Core/String.h>
 
 #include <boost/algorithm/string/classification.hpp>
-#include <boost/algorithm/string/case_conv.hpp>
-#include <boost/algorithm/string/predicate.hpp>
 #include <boost/algorithm/string/replace.hpp>
 #include <boost/algorithm/string/split.hpp>
-#include <boost/algorithm/string/trim.hpp>
 
 #include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <optional>
 
@@ -17,25 +13,10 @@ namespace rad
 namespace
 {
 
-bool IsAsciiLetter(char c) noexcept
-{
-    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-}
-
-bool IsAsciiDigit(char c) noexcept
-{
-    return c >= '0' && c <= '9';
-}
-
-bool IsAsciiAlnum(char c) noexcept
-{
-    return IsAsciiLetter(c) || IsAsciiDigit(c);
-}
-
 bool IsDomainLabel(std::string_view label, bool allowLeadingDigit) noexcept
 {
     if (label.empty() || label.size() > 63 || !IsAsciiAlnum(label.back()) ||
-        !(allowLeadingDigit ? IsAsciiAlnum(label.front()) : IsAsciiLetter(label.front())))
+        !(allowLeadingDigit ? IsAsciiAlnum(label.front()) : IsAsciiAlpha(label.front())))
     {
         return false;
     }
@@ -63,7 +44,7 @@ bool IsDomainName(std::string_view value, bool allowLeadingDigit) noexcept
         }
         if (dot == std::string_view::npos)
         {
-            return !allowLeadingDigit || std::ranges::any_of(label, IsAsciiLetter);
+            return !allowLeadingDigit || std::ranges::any_of(label, IsAsciiAlpha);
         }
         value.remove_prefix(dot + 1);
     }
@@ -108,9 +89,9 @@ bool StrEqual(std::string_view lhs, std::string_view rhs) noexcept
     return lhs == rhs;
 }
 
-bool StrCaseEqual(std::string_view lhs, std::string_view rhs)
+bool StrCaseEqual(std::string_view lhs, std::string_view rhs) noexcept
 {
-    return boost::algorithm::iequals(lhs, rhs);
+    return StrCaseCmp(lhs, rhs) == 0;
 }
 
 int StrCmp(std::string_view lhs, std::string_view rhs) noexcept
@@ -130,11 +111,11 @@ int StrCaseCmp(std::string_view lhs, std::string_view rhs) noexcept
 
     for (std::size_t i = 0; i < commonSize; ++i)
     {
-        const int lhsChar = std::tolower(static_cast<unsigned char>(lhs[i]));
-        const int rhsChar = std::tolower(static_cast<unsigned char>(rhs[i]));
-        if (lhsChar != rhsChar)
+        const auto lhsByte = static_cast<unsigned char>(ToAsciiLower(lhs[i]));
+        const auto rhsByte = static_cast<unsigned char>(ToAsciiLower(rhs[i]));
+        if (lhsByte != rhsByte)
         {
-            return lhsChar < rhsChar ? -1 : 1;
+            return lhsByte < rhsByte ? -1 : 1;
         }
     }
 
@@ -149,22 +130,28 @@ int StrCaseCmp(std::string_view lhs, std::string_view rhs) noexcept
 std::string StrUpper(std::string_view value)
 {
     std::string result{value};
-    boost::algorithm::to_upper(result);
+    std::ranges::transform(result, result.begin(), ToAsciiUpper);
     return result;
 }
 
 std::string StrLower(std::string_view value)
 {
     std::string result{value};
-    boost::algorithm::to_lower(result);
+    std::ranges::transform(result, result.begin(), ToAsciiLower);
     return result;
 }
 
 std::string StrTrim(std::string_view value)
 {
-    std::string result{value};
-    boost::algorithm::trim(result);
-    return result;
+    while (!value.empty() && IsAsciiSpace(value.front()))
+    {
+        value.remove_prefix(1);
+    }
+    while (!value.empty() && IsAsciiSpace(value.back()))
+    {
+        value.remove_suffix(1);
+    }
+    return std::string{value};
 }
 
 std::string ToHexString(Span<const std::byte> bytes, HexCase letterCase)
