@@ -31,5 +31,18 @@
     "pystring",
     "spdlog",
     "xxhash"
-  ]
+  ],
+  "features": {
+    "icu": {
+      "description": "Enable ICU-backed Unicode case operations.",
+      "dependencies": [
+        {
+          "name": "boost-locale",
+          "features": [
+            "icu"
+          ]
+        }
+      ]
+    }
+  }
 }

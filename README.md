@@ -34,6 +34,8 @@ A simple, practical C++20 foundational static library, exposed as the CMake targ
 
 - Requires CMake 3.25+, a C++20 compiler, and the dependencies in [vcpkg.json](vcpkg.json).
 - Set `VCPKG_ROOT` to use its toolchain automatically; the first configure installs dependencies.
+- Set `-DRAD_ENABLE_ICU=ON` to enable ICU-backed UTF-8 case conversion and comparison. The CMake
+  option automatically enables the matching vcpkg manifest feature.
 - Tests are enabled by default and download the official JSON Schema test suite during
   configuration, requiring Git and network access. The official suite test requires the
   unified `validation/tests/` directory and its `optional/` subdirectory; a missing directory

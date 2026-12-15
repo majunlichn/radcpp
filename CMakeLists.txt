@@ -10,6 +10,19 @@ if(DEFINED CMAKE_TOOLCHAIN_FILE)
 endif()
 message(STATUS "CMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}")
 
+option(RAD_ENABLE_ICU "Enable ICU-backed Unicode case operations" OFF)
+set(_rad_vcpkg_manifest_features ${VCPKG_MANIFEST_FEATURES})
+if(RAD_ENABLE_ICU)
+    list(APPEND _rad_vcpkg_manifest_features icu)
+    list(REMOVE_DUPLICATES _rad_vcpkg_manifest_features)
+    set(VCPKG_MANIFEST_FEATURES "${_rad_vcpkg_manifest_features}" CACHE STRING
+        "vcpkg manifest features" FORCE)
+elseif("icu" IN_LIST _rad_vcpkg_manifest_features)
+    list(REMOVE_ITEM _rad_vcpkg_manifest_features icu)
+    set(VCPKG_MANIFEST_FEATURES "${_rad_vcpkg_manifest_features}" CACHE STRING
+        "vcpkg manifest features" FORCE)
+endif()
+
 project(radcpp VERSION 0.0.0 LANGUAGES CXX)
 
 set(RAD_PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -288,6 +301,9 @@ find_package(boost_unordered CONFIG REQUIRED)
 find_package(boost_url CONFIG REQUIRED)
 find_package(CpuFeatures CONFIG REQUIRED)
 find_package(minizip-ng CONFIG REQUIRED)
+if(RAD_ENABLE_ICU)
+    find_package(ICU REQUIRED COMPONENTS uc)
+endif()
 if(WIN32)
     find_package(boost_stacktrace_windbg CONFIG REQUIRED)
     set(RAD_STACKTRACE_BACKEND Boost::stacktrace_windbg)
@@ -338,6 +354,11 @@ target_link_libraries(rad
     PUBLIC Eigen3::Eigen
     PUBLIC xxHash::xxhash
 )
+
+target_compile_definitions(rad PUBLIC "RAD_ENABLE_ICU=$<BOOL:${RAD_ENABLE_ICU}>")
+if(RAD_ENABLE_ICU)
+    target_link_libraries(rad PRIVATE ICU::uc)
+endif()
 
 if(DEFINED RAD_ENABLE_MEMORY_TRACKING)
     if(RAD_ENABLE_MEMORY_TRACKING)
