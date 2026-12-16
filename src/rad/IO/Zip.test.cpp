@@ -933,6 +933,43 @@ TEST(ZipReader, LooksUpEntries)
     }
 }
 
+TEST(ZipReader, LimitsCentralDirectory)
+{
+    const TestDirectory directory;
+    ASSERT_TRUE(directory.created);
+    const auto path = directory.path / "a.zip";
+    auto archive = MakeArchive(path, {{"one", "A"}, {"two", "B"}});
+    rad::ZipReader reader;
+
+    // Both limits are inclusive. A failed reopen retains the original archive.
+    {
+        ASSERT_TRUE(reader.Open(path, {.maxEntries = 2, .maxTotalNameBytes = 6}));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(
+            reader.OpenMemory(archive, {.maxEntries = 1}), ZipErrc::LimitExceeded));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(
+            reader.Open(path, {.maxTotalNameBytes = 5}), ZipErrc::LimitExceeded));
+        EXPECT_EQ(reader.ReadText("two").value(), "B");
+    }
+
+    // Count the decoded UTF-8 name, not the shorter stored CP437 bytes.
+    {
+        ASSERT_NO_FATAL_FAILURE(RenameEntry(archive, 1, "tw\x82"));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(
+            reader.OpenMemory(archive, {.maxTotalNameBytes = 6}), ZipErrc::LimitExceeded));
+        ASSERT_TRUE(reader.OpenMemory(archive, {.maxTotalNameBytes = 7}));
+    }
+
+    // A failed reopen preserves the previous limits. A successful reopen resets them.
+    {
+        ASSERT_TRUE(reader.Open(path, {.maxEntrySize = 0}));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(
+            reader.OpenMemory(archive, {.maxEntries = 0}), ZipErrc::LimitExceeded));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(reader.ReadText("two"), ZipErrc::LimitExceeded));
+        ASSERT_TRUE(reader.Open(path));
+        EXPECT_EQ(reader.ReadText("two").value(), "B");
+    }
+}
+
 TEST(ZipReader, LimitsMemoryReads)
 {
     const TestDirectory directory;
@@ -940,30 +977,29 @@ TEST(ZipReader, LimitsMemoryReads)
     const auto archive =
         MakeArchive(directory.path / "a.zip", {{"data.txt", "abc"}, {"empty.txt", ""}});
     rad::ZipReader reader;
-    ASSERT_TRUE(reader.OpenMemory(archive));
-    ASSERT_NE(reader.Find("data.txt"), nullptr);
-    const auto& entry = *reader.Find("data.txt");
-
     // The limit is inclusive and enforced by each lookup form and result type.
     {
-        EXPECT_EQ(reader.ReadText(entry, 3).value(), "abc");
-        EXPECT_TRUE(std::ranges::equal(reader.ReadBytes("data.txt", 3).value(), AsBytes("abc")));
-        ASSERT_NO_FATAL_FAILURE(ExpectError(reader.ReadText(entry, 2), ZipErrc::LimitExceeded));
-        ASSERT_NO_FATAL_FAILURE(
-            ExpectError(reader.ReadText("data.txt", 2), ZipErrc::LimitExceeded));
-        ASSERT_NO_FATAL_FAILURE(ExpectError(reader.ReadBytes(entry, 2), ZipErrc::LimitExceeded));
-        ASSERT_NO_FATAL_FAILURE(
-            ExpectError(reader.ReadBytes("data.txt", 2), ZipErrc::LimitExceeded));
+        ASSERT_TRUE(reader.OpenMemory(archive, {.maxEntrySize = 3}));
+        EXPECT_EQ(reader.ReadText("data.txt").value(), "abc");
+        EXPECT_TRUE(std::ranges::equal(reader.ReadBytes("data.txt").value(), AsBytes("abc")));
+        ASSERT_TRUE(reader.OpenMemory(archive, {.maxEntrySize = 2}));
+        ASSERT_NE(reader.Find("data.txt"), nullptr);
+        const auto& entry = *reader.Find("data.txt");
+        ASSERT_NO_FATAL_FAILURE(ExpectError(reader.ReadText(entry), ZipErrc::LimitExceeded));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(reader.ReadText("data.txt"), ZipErrc::LimitExceeded));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(reader.ReadBytes(entry), ZipErrc::LimitExceeded));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(reader.ReadBytes("data.txt"), ZipErrc::LimitExceeded));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(reader.Verify(entry), ZipErrc::LimitExceeded));
     }
 
     // A zero limit permits empty content, and copied metadata cannot bypass the limit.
     {
-        EXPECT_TRUE(reader.ReadText("empty.txt", 0).value().empty());
-        EXPECT_TRUE(reader.ReadBytes("empty.txt", 0).value().empty());
-        ASSERT_NO_FATAL_FAILURE(ExpectError(reader.ReadText("data.txt", 0), ZipErrc::LimitExceeded));
-        auto copy = entry;
+        ASSERT_TRUE(reader.OpenMemory(archive, {.maxEntrySize = 0}));
+        EXPECT_TRUE(reader.ReadText("empty.txt").value().empty());
+        EXPECT_TRUE(reader.ReadBytes("empty.txt").value().empty());
+        auto copy = *reader.Find("data.txt");
         copy.uncompressedSize = 0;
-        ASSERT_NO_FATAL_FAILURE(ExpectError(reader.ReadBytes(copy, 0), ZipErrc::LimitExceeded));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(reader.ReadBytes(copy), ZipErrc::LimitExceeded));
     }
 }
 
@@ -1200,14 +1236,15 @@ TEST(ZipReader, ExtractAll)
     {
         const auto destination = directory.path / "limited";
         const std::uint64_t totalSize = large.size() + 3;
-        rad::ZipExtractOptions options;
-        options.maxTotalSize = totalSize - 1;
+        ASSERT_TRUE(reader.Open(path, {.maxTotalSize = totalSize - 1}));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(reader.Verify(), ZipErrc::LimitExceeded));
         ASSERT_NO_FATAL_FAILURE(
-            ExpectError(reader.ExtractAll(destination, options), ZipErrc::LimitExceeded));
+            ExpectError(reader.ExtractAll(destination), ZipErrc::LimitExceeded));
         EXPECT_FALSE(std::filesystem::exists(destination));
 
-        options.maxTotalSize = totalSize;
-        ASSERT_TRUE(reader.ExtractAll(destination, options));
+        ASSERT_TRUE(reader.Open(path, {.maxTotalSize = totalSize}));
+        ASSERT_TRUE(reader.Verify());
+        ASSERT_TRUE(reader.ExtractAll(destination));
         EXPECT_EQ(ReadTree(destination), expected);
     }
 
@@ -1216,9 +1253,8 @@ TEST(ZipReader, ExtractAll)
         const auto archive = MakeArchive(
             directory.path / "entry-limits.zip", {{"first.txt", "a"}, {"large.txt", "abc"}});
         rad::ZipReader limitedReader;
-        ASSERT_TRUE(limitedReader.OpenMemory(archive));
+        ASSERT_TRUE(limitedReader.OpenMemory(archive, {.maxEntrySize = 2}));
         rad::ZipExtractOptions options;
-        options.maxEntrySize = 2;
         options.overwrite = true;
         const auto missing = directory.path / "limited-missing";
         ASSERT_NO_FATAL_FAILURE(
@@ -1231,7 +1267,7 @@ TEST(ZipReader, ExtractAll)
             ExpectError(limitedReader.ExtractAll(existing, options), ZipErrc::LimitExceeded));
         EXPECT_EQ(ReadTree(existing), (std::map<std::string, std::string>{{"first.txt", "kept"}}));
 
-        options.maxEntrySize = 3;
+        ASSERT_TRUE(limitedReader.OpenMemory(archive, {.maxEntrySize = 3}));
         ASSERT_TRUE(limitedReader.ExtractAll(existing, options));
         EXPECT_EQ(
             ReadTree(existing), (std::map<std::string, std::string>{
@@ -1242,11 +1278,8 @@ TEST(ZipReader, ExtractAll)
     {
         const auto archive = MakeArchive(directory.path / "empty.zip", {{"empty.txt", ""}});
         rad::ZipReader emptyReader;
-        ASSERT_TRUE(emptyReader.OpenMemory(archive));
-        rad::ZipExtractOptions options;
-        options.maxEntrySize = 0;
-        options.maxTotalSize = 0;
-        ASSERT_TRUE(emptyReader.ExtractAll(directory.path / "empty", options));
+        ASSERT_TRUE(emptyReader.OpenMemory(archive, {.maxEntrySize = 0, .maxTotalSize = 0}));
+        ASSERT_TRUE(emptyReader.ExtractAll(directory.path / "empty"));
         EXPECT_TRUE(ReadFile(directory.path / "empty" / "empty.txt").empty());
     }
 
@@ -1427,22 +1460,23 @@ TEST(ZipReader, ExtractFile)
 
     // Limits are checked before modifying the destination, including when overwriting.
     {
-        auto copy = entry;
+        rad::ZipReader limited;
+        ASSERT_TRUE(limited.OpenMemory(archive, {.maxEntrySize = text.size() - 1}));
+        auto copy = *limited.Find("dir/a.txt");
         copy.uncompressedSize = 0;
         ASSERT_NO_FATAL_FAILURE(ExpectError(
-            reader.ExtractFile(
-                copy, destination, {.overwrite = true, .maxEntrySize = text.size() - 1}),
+            limited.ExtractFile(copy, destination, {.overwrite = true}),
             ZipErrc::LimitExceeded));
         EXPECT_EQ(ReadFile(destination), "B");
         const auto missing = directory.path / "too-large.bin";
         ASSERT_NO_FATAL_FAILURE(ExpectError(
-            reader.ExtractFile(entry, missing, {.maxEntrySize = 0}), ZipErrc::LimitExceeded));
+            limited.ExtractFile("dir/a.txt", missing), ZipErrc::LimitExceeded));
         EXPECT_FALSE(std::filesystem::exists(missing));
-        ASSERT_TRUE(reader.ExtractFile(
-            entry, destination, {.overwrite = true, .maxEntrySize = text.size()}));
+        ASSERT_TRUE(limited.OpenMemory(archive, {.maxEntrySize = text.size()}));
+        ASSERT_TRUE(limited.ExtractFile("dir/a.txt", destination, {.overwrite = true}));
         EXPECT_EQ(ReadFile(destination), text);
-        ASSERT_TRUE(reader.ExtractFile(
-            *reader.Find("empty"), destination, {.overwrite = true, .maxEntrySize = 0}));
+        ASSERT_TRUE(limited.OpenMemory(archive, {.maxEntrySize = 0}));
+        ASSERT_TRUE(limited.ExtractFile("empty", destination, {.overwrite = true}));
         EXPECT_TRUE(ReadFile(destination).empty());
     }
 
@@ -1464,15 +1498,22 @@ TEST(ZipReader, ExtractFile)
         EXPECT_EQ(ReadFile(linkDestination), "some/target");
     }
 
-    // A failed extraction leaves no partial file, even after replacing an old one.
+    // Failed verification keeps the old contents and leaves no staged or partial file.
     {
+        ASSERT_NO_FATAL_FAILURE(WriteFile(destination, "original"));
+        const auto before = ReadTree(directory.path);
         auto damaged = archive;
-        damaged[EntryData(damaged, 0) + 200] ^= std::byte{0x40};
+        const auto crc = CentralHeader(damaged, 0) + CentralCrc;
+        SetField(damaged, crc, 4, GetField(damaged, crc, 4) ^ 1U);
         rad::ZipReader damagedReader;
         ASSERT_TRUE(damagedReader.OpenMemory(damaged));
-        EXPECT_FALSE(damagedReader.ExtractFile(
-            damagedReader.Entries()[0], destination, {.overwrite = true}));
-        EXPECT_FALSE(std::filesystem::exists(destination));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(
+            damagedReader.ExtractFile("dir/a.txt", destination, {.overwrite = true}),
+            ZipErrc::ChecksumMismatch));
+        ASSERT_NO_FATAL_FAILURE(ExpectError(
+            damagedReader.ExtractFile("dir/a.txt", directory.path / "new.bin"),
+            ZipErrc::ChecksumMismatch));
+        EXPECT_EQ(ReadTree(directory.path), before);
     }
 
     // Directory entries have no data to extract.
@@ -1486,7 +1527,7 @@ TEST(ZipReader, ExtractFile)
         ASSERT_NO_FATAL_FAILURE(ExpectError(
             treeReader.ExtractFile(*treeReader.Find("sub/"), destination),
             std::errc::is_a_directory));
-        EXPECT_FALSE(std::filesystem::exists(destination));
+        EXPECT_EQ(ReadFile(destination), "original");
     }
 }
 

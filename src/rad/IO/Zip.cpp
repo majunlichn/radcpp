@@ -7,6 +7,7 @@
 #include <rad/Core/Unicode.h>
 #include <rad/IO/File.h>
 #include <rad/System/OS.h>
+#include <rad/System/Private/Temporary/TemporaryPath.h>
 
 #include <boost/container_hash/hash.hpp>
 #include <boost/locale/encoding_utf.hpp>
@@ -284,6 +285,8 @@ struct ZipReader::Impl
         bool isExecutable = false;
     };
 
+    explicit Impl(const ZipLimits& limits = {}) noexcept : m_limits(limits) {}
+
     ~Impl() noexcept
     {
         if (m_zipHandle != nullptr)
@@ -305,12 +308,13 @@ struct ZipReader::Impl
     template <typename Target>
     [[nodiscard]] Result<void> Decompress(std::size_t index, Target&& target);
     template <typename Container>
-    [[nodiscard]] Result<Container> ReadWhole(std::size_t index, std::uint64_t maxEntrySize);
+    [[nodiscard]] Result<Container> ReadWhole(std::size_t index);
     [[nodiscard]] Result<void> StreamEntry(std::size_t index, File* destination);
     [[nodiscard]] Result<void> ExtractToFile(
         std::size_t index, const FilePath& path, const ZipExtractOptions& options);
     [[nodiscard]] Result<void> ExtractAll(const FilePath& root, const ZipExtractOptions& options);
 
+    ZipLimits m_limits;
     detail::ZipStream m_stream;
     void* m_zipHandle = nullptr;
     std::vector<ZipEntry> m_entries;
@@ -359,10 +363,15 @@ Result<void> ZipReader::Impl::Load()
     // tolerated. The count is untrusted, so reserve no more than the archive could hold.
     std::uint64_t declaredCount = 0;
     mz_zip_get_number_entry(m_zipHandle, &declaredCount);
+    if (declaredCount > m_limits.maxEntries)
+    {
+        return Failure(make_error_code(ZipErrc::LimitExceeded));
+    }
     const auto capacity = std::min(declaredCount, m_stream.Size() / CentralHeaderSize);
     m_entries.reserve(static_cast<std::size_t>(capacity));
     m_records.reserve(static_cast<std::size_t>(capacity));
 
+    auto remainingNameBytes = m_limits.maxTotalNameBytes;
     auto status = declaredCount == 0 ? MZ_OK : mz_zip_goto_first_entry(m_zipHandle);
     while (status == MZ_OK && m_entries.size() < declaredCount)
     {
@@ -373,6 +382,12 @@ Result<void> ZipReader::Impl::Load()
             break;
         }
         AppendEntry(*info);
+        const auto nameBytes = m_entries.back().name.size();
+        if (nameBytes > remainingNameBytes)
+        {
+            return Failure(make_error_code(ZipErrc::LimitExceeded));
+        }
+        remainingNameBytes -= nameBytes;
         if (m_entries.size() < declaredCount)
         {
             status = mz_zip_goto_next_entry(m_zipHandle);
@@ -440,6 +455,10 @@ Result<std::size_t> ZipReader::Impl::Locate(const ZipEntry& entry) const noexcep
 Result<void> ZipReader::Impl::CheckEntry(std::size_t index) const noexcept
 {
     const auto& entry = m_entries[index];
+    if (entry.uncompressedSize > m_limits.maxEntrySize)
+    {
+        return Failure(make_error_code(ZipErrc::LimitExceeded));
+    }
     if (entry.isEncrypted || !entry.compression)
     {
         return Failure(make_error_code(ZipErrc::Unsupported));
@@ -555,7 +574,7 @@ Result<void> ZipReader::Impl::Decompress(std::size_t index, Target&& target)
 }
 
 template <typename Container>
-Result<Container> ZipReader::Impl::ReadWhole(std::size_t index, std::uint64_t maxEntrySize)
+Result<Container> ZipReader::Impl::ReadWhole(std::size_t index)
 {
     struct MemoryTarget
     {
@@ -574,10 +593,6 @@ Result<Container> ZipReader::Impl::ReadWhole(std::size_t index, std::uint64_t ma
     };
 
     const auto& entry = m_entries[index];
-    if (entry.uncompressedSize > maxEntrySize)
-    {
-        return Failure(make_error_code(ZipErrc::LimitExceeded));
-    }
     // The declared size is untrusted, so check it before allocating.
     if (auto checked = CheckEntry(index); !checked)
     {
@@ -629,20 +644,25 @@ Result<void> ZipReader::Impl::ExtractToFile(
     {
         return Failure(std::errc::is_a_directory);
     }
-    if (entry.uncompressedSize > options.maxEntrySize)
+    if (auto checked = CheckEntry(index); !checked)
     {
-        return Failure(make_error_code(ZipErrc::LimitExceeded));
+        return checked;
     }
 
     // Check the path itself rather than rely on exclusive creation: Windows follows a link
     // whose target is missing and would create the file there.
+    if (!IsValidPath(path))
+    {
+        return Failure(std::errc::invalid_argument);
+    }
     std::error_code error;
     const auto status = std::filesystem::symlink_status(path, error);
     if (status.type() == FileType::none)
     {
         return Failure(error);
     }
-    if (status.type() != FileType::not_found)
+    const bool replacing = status.type() != FileType::not_found;
+    if (replacing)
     {
         if (!options.overwrite)
         {
@@ -652,29 +672,45 @@ Result<void> ZipReader::Impl::ExtractToFile(
         {
             return Failure(std::errc::is_a_directory);
         }
-        // Removes a link, not its target.
-        std::filesystem::remove(path, error);
-        if (error)
-        {
-            return Failure(error);
-        }
     }
 
     File file;
-    if (auto opened = file.Open(path, FileAccess::Write, FileOpenDisposition::CreateNew); !opened)
+    // Use normal extraction permissions for the staged file, including the POSIX umask.
+    const auto create = [&](const FilePath& output)
+    { return file.Open(output, FileAccess::Write, FileOpenDisposition::CreateNew); };
+    auto opened = replacing ? detail::CreateUniqueTemporary(path.parent_path(), create)
+                            : create(path);
+    if (!opened)
     {
         return opened;
     }
-    auto extracted = StreamEntry(index, &file);
-    if (auto closed = file.Close(); extracted && !closed)
+    struct Cleanup
     {
-        extracted = closed;
-    }
-    if (!extracted)
+        File* m_file;
+
+        ~Cleanup() noexcept
+        {
+            if (m_file)
+            {
+                static_cast<void>(m_file->Close());
+                std::error_code ignored;
+                std::filesystem::remove(m_file->Path(), ignored);
+            }
+        }
+    } cleanup{&file};
+    if (auto extracted = StreamEntry(index, &file); !extracted)
     {
-        std::filesystem::remove(path, error);
         return extracted;
     }
+    if (auto closed = file.Close(); !closed)
+    {
+        return closed;
+    }
+    if (replacing)
+    {
+        os::replace(file.Path(), path);
+    }
+    cleanup.m_file = nullptr;
 
     // Metadata is best effort.
     if (options.restoreModifiedTime)
@@ -728,8 +764,8 @@ Result<void> ZipReader::Impl::ExtractAll(const FilePath& root, const ZipExtractO
         {
             return Failure(make_error_code(ZipErrc::Unsupported));
         }
-        if (entry.uncompressedSize > options.maxEntrySize ||
-            entry.uncompressedSize > options.maxTotalSize - totalSize)
+        if (entry.uncompressedSize > m_limits.maxEntrySize ||
+            entry.uncompressedSize > m_limits.maxTotalSize - totalSize)
         {
             return Failure(make_error_code(ZipErrc::LimitExceeded));
         }
@@ -792,12 +828,12 @@ ZipReader::~ZipReader() noexcept = default;
 ZipReader::ZipReader(ZipReader&& other) noexcept = default;
 ZipReader& ZipReader::operator=(ZipReader&& other) noexcept = default;
 
-Result<void> ZipReader::Open(const FilePath& path) noexcept
+Result<void> ZipReader::Open(const FilePath& path, const ZipLimits& limits) noexcept
 {
     return Guarded(
         [&]() -> Result<void>
         {
-            auto impl = std::make_unique<Impl>();
+            auto impl = std::make_unique<Impl>(limits);
             if (auto loaded = impl->LoadFile(path, FileAccess::Read); !loaded)
             {
                 return loaded;
@@ -807,12 +843,13 @@ Result<void> ZipReader::Open(const FilePath& path) noexcept
         });
 }
 
-Result<void> ZipReader::OpenMemory(Span<const std::byte> archive) noexcept
+Result<void> ZipReader::OpenMemory(
+    Span<const std::byte> archive, const ZipLimits& limits) noexcept
 {
     return Guarded(
         [&]() -> Result<void>
         {
-            auto impl = std::make_unique<Impl>();
+            auto impl = std::make_unique<Impl>(limits);
             impl->m_stream.Attach(archive);
             if (auto loaded = impl->Load(); !loaded)
             {
@@ -848,8 +885,7 @@ const ZipEntry* ZipReader::Find(std::string_view name) const noexcept
     return found != m_impl->m_index.end() ? &m_impl->m_entries[found->second] : nullptr;
 }
 
-Result<std::vector<std::byte>> ZipReader::ReadBytes(
-    const ZipEntry& entry, std::uint64_t maxEntrySize) noexcept
+Result<std::vector<std::byte>> ZipReader::ReadBytes(const ZipEntry& entry) noexcept
 {
     return Guarded(
         [&]() -> Result<std::vector<std::byte>>
@@ -863,12 +899,11 @@ Result<std::vector<std::byte>> ZipReader::ReadBytes(
             {
                 return Failure(index.error());
             }
-            return m_impl->ReadWhole<std::vector<std::byte>>(index.value(), maxEntrySize);
+            return m_impl->ReadWhole<std::vector<std::byte>>(index.value());
         });
 }
 
-Result<std::vector<std::byte>> ZipReader::ReadBytes(
-    std::string_view name, std::uint64_t maxEntrySize) noexcept
+Result<std::vector<std::byte>> ZipReader::ReadBytes(std::string_view name) noexcept
 {
     if (!m_impl)
     {
@@ -879,10 +914,10 @@ Result<std::vector<std::byte>> ZipReader::ReadBytes(
     {
         return Failure(make_error_code(ZipErrc::EntryNotFound));
     }
-    return ReadBytes(*entry, maxEntrySize);
+    return ReadBytes(*entry);
 }
 
-Result<std::string> ZipReader::ReadText(const ZipEntry& entry, std::uint64_t maxEntrySize) noexcept
+Result<std::string> ZipReader::ReadText(const ZipEntry& entry) noexcept
 {
     return Guarded(
         [&]() -> Result<std::string>
@@ -896,11 +931,11 @@ Result<std::string> ZipReader::ReadText(const ZipEntry& entry, std::uint64_t max
             {
                 return Failure(index.error());
             }
-            return m_impl->ReadWhole<std::string>(index.value(), maxEntrySize);
+            return m_impl->ReadWhole<std::string>(index.value());
         });
 }
 
-Result<std::string> ZipReader::ReadText(std::string_view name, std::uint64_t maxEntrySize) noexcept
+Result<std::string> ZipReader::ReadText(std::string_view name) noexcept
 {
     if (!m_impl)
     {
@@ -911,7 +946,7 @@ Result<std::string> ZipReader::ReadText(std::string_view name, std::uint64_t max
     {
         return Failure(make_error_code(ZipErrc::EntryNotFound));
     }
-    return ReadText(*entry, maxEntrySize);
+    return ReadText(*entry);
 }
 
 Result<void> ZipReader::Verify() noexcept
@@ -920,8 +955,14 @@ Result<void> ZipReader::Verify() noexcept
     {
         return Failure(std::errc::bad_file_descriptor);
     }
+    auto remaining = m_impl->m_limits.maxTotalSize;
     for (const auto& entry : Entries())
     {
+        if (entry.uncompressedSize > remaining)
+        {
+            return Failure(make_error_code(ZipErrc::LimitExceeded));
+        }
+        remaining -= entry.uncompressedSize;
         if (auto verified = Verify(entry); !verified)
         {
             return verified;

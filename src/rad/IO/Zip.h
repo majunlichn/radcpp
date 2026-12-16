@@ -29,7 +29,7 @@ enum class ZipErrc
     UnsafeEntryName,    // The name is not a plain relative path; see ZipReader::ExtractAll.
     EntryNotFound,
     DuplicateEntry, // The writer already has an entry at or above this name.
-    LimitExceeded,  // A read, extraction, or writer size limit was exceeded.
+    LimitExceeded,  // An archive, read, extraction, or writer limit was exceeded.
 };
 
 [[nodiscard]] const std::error_category& ZipCategory() noexcept;
@@ -62,25 +62,32 @@ struct ZipEntry
     bool isEncrypted = false;
 };
 
-// Options for ZipReader::ExtractAll and ExtractFile. Limits default to unlimited; set them
-// for untrusted archives.
+// Copied by Open and OpenMemory. Limits default to unlimited; set them for untrusted
+// archives. Exceeding a limit reports LimitExceeded.
+struct ZipLimits
+{
+    // Opening counts all central directory records, including directories and duplicates.
+    std::uint64_t maxEntries = std::numeric_limits<std::uint64_t>::max();
+    // Total UTF-8 bytes in ZipEntry::name, including directory separators.
+    std::uint64_t maxTotalNameBytes = std::numeric_limits<std::uint64_t>::max();
+    // Declared uncompressed bytes per entry read, verified or extracted.
+    std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max();
+    // Total declared uncompressed bytes per Verify() or ExtractAll() operation.
+    std::uint64_t maxTotalSize = std::numeric_limits<std::uint64_t>::max();
+};
+
+// Options for ZipReader::ExtractAll and ExtractFile.
 struct ZipExtractOptions
 {
-    // Replace existing files and links. Otherwise an existing path reports file_exists.
+    // Replace existing files and links only after verifying and closing the new file.
+    // Otherwise an existing path reports file_exists.
     bool overwrite = false;
     // Best effort; a failure to set the time does not fail the extraction.
     bool restoreModifiedTime = true;
     // Write a symbolic link entry as a regular file containing the link target path,
     // instead of reporting Unsupported.
     bool extractSymlinksAsFiles = false;
-    // Limit on each file's declared uncompressed size, checked before anything is written.
-    std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max();
-
-    // The remaining options apply to ExtractAll only.
-    // Limit on the total declared uncompressed size of files, checked before anything is
-    // written.
-    std::uint64_t maxTotalSize = std::numeric_limits<std::uint64_t>::max();
-    // Rewrite unsafe names instead of failing: empty, "." and ".." segments are dropped and
+    // ExtractAll only. Rewrite unsafe names: empty, "." and ".." segments are dropped and
     // control characters become '_'. On Windows a leading drive is dropped, forbidden
     // characters become '_', trailing dots and spaces are removed, and device names get a
     // '_' prefix. Entries whose name becomes empty are skipped. Distinct entries can map to
@@ -103,10 +110,11 @@ public:
     ZipReader(ZipReader&& other) noexcept;
     ZipReader& operator=(ZipReader&& other) noexcept;
 
-    // Reads the central directory once. On failure the reader keeps its current archive.
-    [[nodiscard]] Result<void> Open(const FilePath& path) noexcept;
+    // Reads the central directory once. On failure the reader keeps its archive and limits.
+    [[nodiscard]] Result<void> Open(const FilePath& path, const ZipLimits& limits = {}) noexcept;
     // The bytes are not copied and must outlive the reader or its next Open or Close.
-    [[nodiscard]] Result<void> OpenMemory(Span<const std::byte> archive) noexcept;
+    [[nodiscard]] Result<void> OpenMemory(
+        Span<const std::byte> archive, const ZipLimits& limits = {}) noexcept;
     void Close() noexcept;
     [[nodiscard]] bool IsOpen() const noexcept;
 
@@ -117,23 +125,13 @@ public:
 
     // Decompress one entry into memory and verify its size and CRC-32. The entry must come
     // from this reader's Entries() or Find(); one that does not match reports
-    // invalid_argument. maxEntrySize limits the declared uncompressed bytes and defaults to
-    // unlimited; set it for untrusted archives. Exceeding it reports LimitExceeded before
-    // allocation; a size that cannot result from the compressed data is also rejected
-    // without allocating. No entry yields more than declared.
-    [[nodiscard]] Result<std::vector<std::byte>> ReadBytes(
-        const ZipEntry& entry,
-        std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max()) noexcept;
-    [[nodiscard]] Result<std::vector<std::byte>> ReadBytes(
-        std::string_view name,
-        std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max()) noexcept;
+    // invalid_argument. The reader checks maxEntrySize and size plausibility before
+    // allocating. No entry yields more than declared.
+    [[nodiscard]] Result<std::vector<std::byte>> ReadBytes(const ZipEntry& entry) noexcept;
+    [[nodiscard]] Result<std::vector<std::byte>> ReadBytes(std::string_view name) noexcept;
     // Returns the raw bytes as a string, without encoding validation or newline conversion.
-    [[nodiscard]] Result<std::string> ReadText(
-        const ZipEntry& entry,
-        std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max()) noexcept;
-    [[nodiscard]] Result<std::string> ReadText(
-        std::string_view name,
-        std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max()) noexcept;
+    [[nodiscard]] Result<std::string> ReadText(const ZipEntry& entry) noexcept;
+    [[nodiscard]] Result<std::string> ReadText(std::string_view name) noexcept;
 
     // Stream and check sizes and CRC-32 without extracting to disk or retaining the data.
     // Verify() checks all entries in directory order and stops at the first error.
@@ -142,8 +140,8 @@ public:
 
     // Streams one entry to a file whose parent directory exists, ignoring the entry name.
     // The entry must come from this reader, as for ReadBytes. Exceeding maxEntrySize reports
-    // LimitExceeded without changing the destination. Other extraction failures remove any
-    // partial file. Directory entries report is_a_directory.
+    // LimitExceeded. Failures preserve existing files and remove partial output.
+    // Directory entries report is_a_directory.
     [[nodiscard]] Result<void> ExtractFile(
         const ZipEntry& entry, const FilePath& destinationFile,
         const ZipExtractOptions& options = {}) noexcept;
@@ -160,8 +158,7 @@ public:
     // directory reports not_a_directory, and a link in place of a file is replaced or reports
     // file_exists. The executable bit is restored on POSIX; other metadata is not.
     // If extraction fails part way, entries already extracted are kept. This is not safe
-    // against other processes changing the destination concurrently. The limits do not
-    // limit central directory parsing during Open.
+    // against other processes changing the destination concurrently.
     [[nodiscard]] Result<void> ExtractAll(
         const FilePath& destinationDirectory, const ZipExtractOptions& options = {}) noexcept;
 
@@ -273,7 +270,7 @@ private:
 // Always uses ZipWriteMode::Create.
 [[nodiscard]] Result<void> CreateZip(
     const FilePath& archive, const FilePath& source, const ZipWriteOptions& options = {}) noexcept;
-// Opens an archive and extracts it with ZipReader::ExtractAll.
+// Opens and extracts without size or entry limits. Use ZipReader for bounded extraction.
 [[nodiscard]] Result<void> ExtractZip(
     const FilePath& archive, const FilePath& destinationDirectory,
     const ZipExtractOptions& options = {}) noexcept;
