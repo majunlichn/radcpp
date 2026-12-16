@@ -3,6 +3,7 @@
 #include <rad/Core/Span.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <format>
 #include <functional>
 #include <iterator>
@@ -14,6 +15,31 @@
 
 namespace rad
 {
+
+// Non-owning view of a NUL-terminated string. The source must outlive the view and
+// remain terminated at data()[size()]. A C string must be non-null; std::string retains
+// its full size even with embedded NULs. Removing a prefix preserves termination.
+class [[nodiscard]] cstring_view
+{
+public:
+    constexpr cstring_view() noexcept = default;
+    constexpr cstring_view(const char* text) noexcept : m_text(text) {}
+    cstring_view(std::nullptr_t) = delete;
+    cstring_view(const std::string& text) noexcept : m_text(text) {}
+
+    [[nodiscard]] constexpr const char* c_str() const noexcept { return m_text.data(); }
+    [[nodiscard]] constexpr const char* data() const noexcept { return m_text.data(); }
+    [[nodiscard]] constexpr std::size_t size() const noexcept { return m_text.size(); }
+    [[nodiscard]] constexpr bool empty() const noexcept { return m_text.empty(); }
+    [[nodiscard]] constexpr operator std::string_view() const noexcept { return m_text; }
+
+    constexpr void remove_prefix(std::size_t count) noexcept { m_text.remove_prefix(count); }
+
+    [[nodiscard]] friend constexpr bool operator==(cstring_view, cstring_view) noexcept = default;
+
+private:
+    std::string_view m_text = "";
+}; // class cstring_view
 
 enum class HexCase
 {

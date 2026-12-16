@@ -8,7 +8,34 @@
 #include <ranges>
 #include <set>
 #include <string>
+#include <type_traits>
 #include <vector>
+
+TEST(CStringView, PreservesTermination)
+{
+    static_assert(!std::is_constructible_v<rad::cstring_view, std::nullptr_t>);
+    static_assert(!std::is_constructible_v<rad::cstring_view, std::string_view>);
+    constexpr rad::cstring_view empty;
+    static_assert(empty.empty() && empty.c_str()[0] == '\0');
+
+    rad::cstring_view view = "prefix-tail";
+    view.remove_prefix(7);
+    EXPECT_STREQ(view.c_str(), "tail");
+    view.remove_prefix(view.size());
+    EXPECT_EQ(view, empty);
+    EXPECT_STREQ(view.c_str(), "");
+}
+
+TEST(CStringView, EmbeddedNulls)
+{
+    const std::string text{"a\0b", 3};
+    const rad::cstring_view full = text;
+    const rad::cstring_view first = text.c_str();
+    EXPECT_EQ(full.data(), text.data());
+    EXPECT_EQ(std::string_view(full), text);
+    EXPECT_EQ(first, rad::cstring_view("a"));
+    EXPECT_NE(full, first);
+}
 
 TEST(String, AsciiClassification)
 {
