@@ -1011,7 +1011,7 @@ struct ZipWriter::Impl
     {
         NameKind kind;
         std::size_t descendants = 0;
-        bool original = false;
+        std::size_t position = 0;
     };
 
     struct SourceItem
@@ -1036,7 +1036,7 @@ struct ZipWriter::Impl
     [[nodiscard]] Result<void> OpenAppend();
     [[nodiscard]] Result<void> OpenStream(std::int32_t flags);
     [[nodiscard]] Result<void> FinishOutput();
-    [[nodiscard]] Result<void> CopyEntries(ZipReader& reader, bool original);
+    [[nodiscard]] Result<void> CopyEntries(Impl& output, ZipReader& staged);
     [[nodiscard]] Result<void> CopyEntry(ZipReader::Impl& source, const ZipEntry& entry);
     [[nodiscard]] Result<void> Commit();
 
@@ -1100,6 +1100,11 @@ struct ZipWriter::Impl
     std::error_code m_error;
     boost::unordered_flat_map<std::string, Name, StringHash, std::equal_to<>> m_names;
     ZipReader m_original;
+    // Each live slot selects a record in the original directory followed by the staged
+    // directory. Replacements change the record, not the slot; removals leave a gap.
+    static constexpr std::size_t Removed = std::numeric_limits<std::size_t>::max();
+    std::vector<std::size_t> m_order;
+    std::size_t m_nextRecord = 0;
     bool m_changed = false;
     bool m_hasObsoleteWrites = false;
     std::vector<std::byte> m_buffer;
@@ -1156,7 +1161,6 @@ Result<void> ZipWriter::Impl::LoadOriginal()
         {
             return Failure(make_error_code(ZipErrc::DuplicateEntry));
         }
-        m_names.find(name)->second.original = true;
     }
     return Success();
 }
@@ -1314,23 +1318,22 @@ Result<void> ZipWriter::Impl::CopyEntry(ZipReader::Impl& source, const ZipEntry&
     return Success();
 }
 
-Result<void> ZipWriter::Impl::CopyEntries(ZipReader& reader, bool original)
+Result<void> ZipWriter::Impl::CopyEntries(Impl& output, ZipReader& staged)
 {
-    for (const auto& entry : reader.Entries())
+    const auto originalCount = m_original.Entries().size();
+    for (const auto record : m_order)
     {
-        std::string_view name = entry.name;
-        if (entry.isDirectory)
-        {
-            name.remove_suffix(1);
-        }
-        const auto found = m_names.find(name);
-        if (found == m_names.end() || found->second.original != original ||
-            found->second.kind != (entry.isDirectory ? NameKind::Directory : NameKind::File) ||
-            (!original && reader.Find(entry.name) != &entry))
+        if (record == Removed)
         {
             continue;
         }
-        if (auto copied = CopyEntry(*reader.m_impl, entry); !copied)
+        auto& reader = record < originalCount ? m_original : staged;
+        const auto index = record < originalCount ? record : record - originalCount;
+        if (index >= reader.Entries().size())
+        {
+            return Failure(make_error_code(ZipErrc::InvalidArchive));
+        }
+        if (auto copied = output.CopyEntry(*reader.m_impl, reader.Entries()[index]); !copied)
         {
             return copied;
         }
@@ -1366,16 +1369,20 @@ Result<void> ZipWriter::Impl::Commit()
         return Success();
     }
 
-    // Only rewriting or removing a newly streamed entry needs a second output file.
+    // Pure deletions can copy directly into the empty output. Otherwise merge staged
+    // records with the originals in one pass, without recompressing either source.
+    const auto originalCount = m_original.Entries().size();
+    const bool rebuild =
+        m_hasObsoleteWrites || (originalCount != 0 && m_nextRecord > originalCount);
     Impl compact;
-    auto& output = m_hasObsoleteWrites ? compact : *this;
-    if (m_hasObsoleteWrites)
+    ZipReader staged;
+    auto& output = rebuild ? compact : *this;
+    if (rebuild)
     {
         if (auto finished = FinishOutput(); !finished)
         {
             return finished;
         }
-        ZipReader staged;
         if (auto opened = staged.Open(m_temporary); !opened)
         {
             return opened;
@@ -1383,11 +1390,6 @@ Result<void> ZipWriter::Impl::Commit()
         if (auto opened = compact.OpenOutput(m_destination); !opened)
         {
             return opened;
-        }
-        compact.m_names = std::move(m_names);
-        if (auto copied = compact.CopyEntries(staged, false); !copied)
-        {
-            return copied;
         }
     }
     if (m_original.IsOpen())
@@ -1401,12 +1403,15 @@ Result<void> ZipWriter::Impl::Commit()
                 return Failure(WriteError(output.m_stream, status));
             }
         }
-        if (auto copied = output.CopyEntries(m_original, true); !copied)
+    }
+    if (rebuild || originalCount != 0)
+    {
+        if (auto copied = CopyEntries(output, staged); !copied)
         {
             return copied;
         }
-        m_original.Close();
     }
+    m_original.Close();
     if (auto closed = output.FinishOutput(); !closed)
     {
         return closed;
@@ -1447,8 +1452,9 @@ Result<bool> ZipWriter::Impl::ReserveName(std::string_view name, bool isDirector
         }
         if (replace && current.kind == NameKind::File)
         {
-            m_hasObsoleteWrites |= !current.original;
-            current.original = false;
+            auto& record = m_order[current.position];
+            m_hasObsoleteWrites |= record >= m_original.Entries().size();
+            record = m_nextRecord++;
             return Success(true);
         }
         if (!isDirectory || current.kind != NameKind::ImpliedDirectory)
@@ -1456,6 +1462,11 @@ Result<bool> ZipWriter::Impl::ReserveName(std::string_view name, bool isDirector
             return Failure(make_error_code(ZipErrc::DuplicateEntry));
         }
         current.kind = kind;
+    }
+    if (m_mode != ZipWriteMode::Append)
+    {
+        found->second.position = m_order.size();
+        m_order.push_back(m_nextRecord++);
     }
     for (auto end = name.find('/'); end != std::string_view::npos; end = name.find('/', end + 1))
     {
@@ -1495,7 +1506,9 @@ Result<void> ZipWriter::Impl::Remove(std::string_view name)
         return Failure(std::errc::directory_not_empty);
     }
     m_changed = true;
-    m_hasObsoleteWrites |= !found->second.original;
+    auto& record = m_order[found->second.position];
+    m_hasObsoleteWrites |= record >= m_original.Entries().size();
+    record = Removed;
     m_names.erase(found);
     for (auto end = name.find('/'); end != std::string_view::npos; end = name.find('/', end + 1))
     {

@@ -430,11 +430,11 @@ TEST(ZipWriter, UpdatesExistingArchive)
         const auto source = directory.path / "source";
         ASSERT_NO_FATAL_FAILURE(WriteFile(source, "updated"));
         ASSERT_TRUE(writer.Open(path, ZipWriteMode::Update, {rad::ZipCompression::Store}));
+        ASSERT_TRUE(writer.WriteBytes("new", AsBytes("added")));
         ASSERT_TRUE(writer.WriteFile("replace", source));
         ASSERT_TRUE(writer.Remove("dir/drop"));
         EXPECT_FALSE(writer.Contains("dir/drop"));
         ASSERT_TRUE(writer.AddText("dir", "now a file"));
-        ASSERT_TRUE(writer.WriteBytes("new", AsBytes("added")));
         EXPECT_EQ(rad::File::ReadAllBytes(path).value(), original);
         ASSERT_TRUE(writer.Close());
         const auto updated = rad::File::ReadAllBytes(path).value();
@@ -442,8 +442,15 @@ TEST(ZipWriter, UpdatesExistingArchive)
         ASSERT_TRUE(reader.OpenMemory(updated));
         ASSERT_EQ(
             EntryNames(reader),
-            (std::vector<std::string>{"replace", "dir", "new", "keep", "empty"}));
-        EXPECT_EQ(reader.Entries().front().compression, rad::ZipCompression::Store);
+            (std::vector<std::string>{"keep", "replace", "empty", "new", "dir"}));
+        // Sequential readers must see the same order as the central directory.
+        for (std::size_t index = 1; index < reader.Entries().size(); ++index)
+        {
+            EXPECT_LT(
+                GetField(updated, CentralHeader(updated, index - 1) + 42, 4),
+                GetField(updated, CentralHeader(updated, index) + 42, 4));
+        }
+        EXPECT_EQ(reader.Entries()[1].compression, rad::ZipCompression::Store);
         EXPECT_EQ(reader.ReadText("replace").value(), "updated");
         EXPECT_EQ(reader.ReadText("new").value(), "added");
         EXPECT_EQ(reader.ReadText("empty").value(), "");
@@ -466,11 +473,16 @@ TEST(ZipWriter, ReplacesPendingEntries)
     const TestDirectory directory;
     ASSERT_TRUE(directory.created);
     const auto path = directory.path / "archive.zip";
-    static_cast<void>(MakeArchive(path, {{"keep", "original"}, {"replace", "old"}}));
+    static_cast<void>(
+        MakeArchive(path, {{"again", "old"}, {"keep", "original"}, {"replace", "old"}}));
 
     rad::ZipWriter writer;
     ASSERT_TRUE(writer.Open(path));
     ASSERT_TRUE(writer.WriteText("replace", "first"));
+    ASSERT_TRUE(writer.AddText("new", "first"));
+    ASSERT_TRUE(writer.Remove("again"));
+    ASSERT_TRUE(writer.AddText("again", "recreated"));
+    ASSERT_TRUE(writer.WriteText("new", "second"));
     ASSERT_TRUE(writer.WriteText("replace", "last"));
     ASSERT_TRUE(writer.AddText("temporary", "discard"));
     EXPECT_TRUE(writer.Contains("temporary"));
@@ -480,9 +492,42 @@ TEST(ZipWriter, ReplacesPendingEntries)
 
     rad::ZipReader reader;
     ASSERT_TRUE(reader.Open(path));
-    EXPECT_EQ(EntryNames(reader), (std::vector<std::string>{"replace", "keep"}));
+    EXPECT_EQ(EntryNames(reader), (std::vector<std::string>{"keep", "replace", "new", "again"}));
     EXPECT_EQ(reader.ReadText("replace").value(), "last");
+    EXPECT_EQ(reader.ReadText("new").value(), "second");
+    EXPECT_EQ(reader.ReadText("again").value(), "recreated");
     EXPECT_EQ(reader.ReadText("keep").value(), "original");
+}
+
+TEST(ZipWriter, KeepsOrderAcrossUpdates)
+{
+    const TestDirectory directory;
+    ASSERT_TRUE(directory.created);
+    const auto path = directory.path / "archive.zip";
+    rad::ZipWriter writer;
+
+    // Replacing an entry while creating the archive retains its first insertion position.
+    ASSERT_TRUE(writer.Open(path, ZipWriteMode::Create));
+    ASSERT_TRUE(writer.AddText("first", "old"));
+    ASSERT_TRUE(writer.AddText("drop", ""));
+    ASSERT_TRUE(writer.AddText("second", ""));
+    ASSERT_TRUE(writer.WriteText("first", "updated"));
+    ASSERT_TRUE(writer.Close());
+
+    // Deletion alone and separate additions preserve the order of surviving entries.
+    ASSERT_TRUE(writer.Open(path));
+    ASSERT_TRUE(writer.Remove("drop"));
+    ASSERT_TRUE(writer.Close());
+    for (const auto* name : {"third", "fourth"})
+    {
+        ASSERT_TRUE(writer.Open(path));
+        ASSERT_TRUE(writer.AddText(name, ""));
+        ASSERT_TRUE(writer.Close());
+    }
+    rad::ZipReader reader;
+    ASSERT_TRUE(reader.Open(path));
+    EXPECT_EQ(EntryNames(reader), (std::vector<std::string>{"first", "second", "third", "fourth"}));
+    EXPECT_EQ(reader.ReadText("first").value(), "updated");
 }
 
 TEST(ZipWriter, RejectsConflictingArchiveEntries)
@@ -778,6 +823,9 @@ TEST(ZipWriter, MergesDirectory)
 
     rad::ZipReader reader;
     ASSERT_TRUE(reader.Open(path));
+    EXPECT_EQ(
+        EntryNames(reader),
+        (std::vector<std::string>{"pkg/sub/replace", "pkg/keep", "pkg/", "pkg/new", "pkg/sub/"}));
     EXPECT_EQ(reader.ReadText("pkg/keep").value(), "original");
     EXPECT_EQ(reader.ReadText("pkg/sub/replace").value(), "updated");
     EXPECT_EQ(reader.ReadText("pkg/new").value(), "added");

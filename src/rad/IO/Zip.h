@@ -210,8 +210,10 @@ public:
     ZipWriter& operator=(ZipWriter&& other) noexcept;
 
     // All modes create a missing archive. Update and Append require unique, writer-compatible
-    // names and supported entries. Update copies unchanged entries after new ones without
-    // CRC verification; Append keeps existing entries first. Neither rewrites an unmodified
+    // names and supported entries. Update writes both local records and the central directory
+    // in the original central directory order, copying unchanged data without CRC verification.
+    // Replacements keep their positions. New entries, including removed names added again,
+    // follow in insertion order. Neither Update nor Append rewrites an unmodified
     // existing archive. The parent directory must exist. An invalid mode, level or path reports
     // invalid_argument, and an existing directory is_a_directory. On failure the writer
     // keeps its current archive; on success an unfinished one is discarded.
