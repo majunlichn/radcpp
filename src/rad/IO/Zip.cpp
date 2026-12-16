@@ -305,6 +305,7 @@ struct ZipReader::Impl
     [[nodiscard]] Result<void> Decompress(std::size_t index, Target&& target);
     template <typename Container>
     [[nodiscard]] Result<Container> ReadWhole(std::size_t index, std::uint64_t maxEntrySize);
+    [[nodiscard]] Result<void> StreamEntry(std::size_t index, File* destination);
     [[nodiscard]] Result<void> ExtractToFile(
         std::size_t index, const FilePath& path, const ZipExtractOptions& options);
     [[nodiscard]] Result<void> ExtractAll(const FilePath& root, const ZipExtractOptions& options);
@@ -579,22 +580,28 @@ Result<Container> ZipReader::Impl::ReadWhole(std::size_t index, std::uint64_t ma
     return Success(std::move(content));
 }
 
-Result<void> ZipReader::Impl::ExtractToFile(
-    std::size_t index, const FilePath& path, const ZipExtractOptions& options)
+Result<void> ZipReader::Impl::StreamEntry(std::size_t index, File* destination)
 {
-    struct FileTarget
+    struct BufferedTarget
     {
-        File& m_file;
+        File* m_file;
         std::vector<std::byte>& m_buffer;
 
         [[nodiscard]] Span<std::byte> Next(std::uint64_t) const noexcept { return m_buffer; }
 
         [[nodiscard]] Result<void> Commit(Span<const std::byte> chunk) noexcept
         {
-            return m_file.Write(chunk);
+            return m_file ? m_file->Write(chunk) : Success();
         }
     };
 
+    m_buffer.resize(TransferBufferSize);
+    return Decompress(index, BufferedTarget{destination, m_buffer});
+}
+
+Result<void> ZipReader::Impl::ExtractToFile(
+    std::size_t index, const FilePath& path, const ZipExtractOptions& options)
+{
     const auto& entry = m_entries[index];
     if ((entry.isSymlink && !options.extractSymlinksAsFiles) || entry.isEncrypted ||
         !entry.compression)
@@ -641,8 +648,7 @@ Result<void> ZipReader::Impl::ExtractToFile(
     {
         return opened;
     }
-    m_buffer.resize(TransferBufferSize);
-    auto extracted = Decompress(index, FileTarget{file, m_buffer});
+    auto extracted = StreamEntry(index, &file);
     if (auto closed = file.Close(); extracted && !closed)
     {
         extracted = closed;
@@ -902,6 +908,36 @@ Result<std::string> ZipReader::ReadText(std::string_view name, std::uint64_t max
     return ReadText(*entry, maxEntrySize);
 }
 
+Result<void> ZipReader::Verify() noexcept
+{
+    if (!m_impl)
+    {
+        return Failure(std::errc::bad_file_descriptor);
+    }
+    for (const auto& entry : Entries())
+    {
+        if (auto verified = Verify(entry); !verified)
+        {
+            return verified;
+        }
+    }
+    return Success();
+}
+
+Result<void> ZipReader::Verify(const ZipEntry& entry) noexcept
+{
+    if (!m_impl)
+    {
+        return Failure(std::errc::bad_file_descriptor);
+    }
+    const auto index = m_impl->Locate(entry);
+    if (!index)
+    {
+        return Failure(index.error());
+    }
+    return Guarded([&] { return m_impl->StreamEntry(index.value(), nullptr); });
+}
+
 Result<void> ZipReader::ExtractFile(
     const ZipEntry& entry, const FilePath& destinationFile,
     const ZipExtractOptions& options) noexcept
@@ -920,6 +956,22 @@ Result<void> ZipReader::ExtractFile(
             }
             return m_impl->ExtractToFile(index.value(), destinationFile, options);
         });
+}
+
+Result<void> ZipReader::ExtractFile(
+    std::string_view name, const FilePath& destinationFile,
+    const ZipExtractOptions& options) noexcept
+{
+    if (!m_impl)
+    {
+        return Failure(std::errc::bad_file_descriptor);
+    }
+    const auto* entry = Find(name);
+    if (entry == nullptr)
+    {
+        return Failure(make_error_code(ZipErrc::EntryNotFound));
+    }
+    return ExtractFile(*entry, destinationFile, options);
 }
 
 Result<void> ZipReader::ExtractAll(
@@ -949,6 +1001,13 @@ struct ZipWriter::Impl
         Directory,
     };
 
+    struct Name
+    {
+        NameKind kind;
+        std::size_t descendants = 0;
+        bool original = false;
+    };
+
     struct SourceItem
     {
         std::string name;
@@ -966,9 +1025,14 @@ struct ZipWriter::Impl
     ~Impl() noexcept { Discard(); }
 
     void Discard() noexcept;
+    [[nodiscard]] Result<void> LoadOriginal();
+    [[nodiscard]] Result<void> OpenOutput(const FilePath& destination);
+    [[nodiscard]] Result<void> FinishOutput();
+    [[nodiscard]] Result<void> CopyEntries(ZipReader& reader, bool original);
+    [[nodiscard]] Result<void> CopyEntry(ZipReader::Impl& source, const ZipEntry& entry);
     [[nodiscard]] Result<void> Commit();
 
-    // Runs one Add* operation; its failure invalidates the archive.
+    // A failed modification invalidates the archive.
     template <typename Operation>
     [[nodiscard]] Result<void> Run(Operation&& operation) noexcept
     {
@@ -986,17 +1050,22 @@ struct ZipWriter::Impl
 
     [[nodiscard]] static Result<void> ValidateName(std::string_view name) noexcept;
     // Returns false for a directory that already has an entry.
-    [[nodiscard]] Result<bool> ReserveName(std::string_view name, bool isDirectory);
+    [[nodiscard]] Result<bool> ReserveName(
+        std::string_view name, bool isDirectory, bool replace = false);
+    [[nodiscard]] Result<void> Remove(std::string_view name);
     [[nodiscard]] Result<void> BeginEntry(
         const std::string& storedName, bool isDirectory, std::uint64_t size,
         std::int64_t modifiedUnixTime, std::uint32_t permissions);
     [[nodiscard]] Result<void> WriteData(Span<const std::byte> data) noexcept;
     [[nodiscard]] Result<void> EndEntry() noexcept;
 
-    [[nodiscard]] Result<void> AddBytes(std::string_view name, Span<const std::byte> content);
-    [[nodiscard]] Result<void> AddFile(std::string_view name, const FilePath& source);
+    [[nodiscard]] Result<void> AddBytes(
+        std::string_view name, Span<const std::byte> content, bool replace = false);
+    [[nodiscard]] Result<void> AddFile(
+        std::string_view name, const FilePath& source, bool replace = false);
     [[nodiscard]] Result<void> AddDirectoryEntry(std::string_view name);
-    [[nodiscard]] Result<void> AddDirectory(std::string_view entryPrefix, const FilePath& source);
+    [[nodiscard]] Result<void> AddDirectory(
+        std::string_view entryPrefix, const FilePath& source, bool replace);
     [[nodiscard]] Result<SourceLevel> ListSource(const FilePath& directory, std::string prefix);
     [[nodiscard]] bool IsOwnArchive(const FilePath& path) const;
 
@@ -1006,7 +1075,10 @@ struct ZipWriter::Impl
     FilePath m_temporary; // Empty once committed or removed.
     ZipWriteOptions m_options;
     std::error_code m_error;
-    boost::unordered_flat_map<std::string, NameKind, StringHash, std::equal_to<>> m_names;
+    boost::unordered_flat_map<std::string, Name, StringHash, std::equal_to<>> m_names;
+    ZipReader m_original;
+    bool m_changed = false;
+    bool m_hasObsoleteWrites = false;
     std::vector<std::byte> m_buffer;
     std::uint64_t m_centralDirectorySize = 0;
 }; // struct ZipWriter::Impl
@@ -1029,24 +1101,238 @@ void ZipWriter::Impl::Discard() noexcept
     }
 }
 
-Result<void> ZipWriter::Impl::Commit()
+Result<void> ZipWriter::Impl::LoadOriginal()
 {
-    if (m_error)
+    if (auto opened = m_original.Open(m_destination); !opened)
     {
-        return Failure(m_error);
+        return opened;
     }
+    for (const auto& entry : m_original.Entries())
+    {
+        if (entry.isSymlink || entry.isEncrypted || !entry.compression)
+        {
+            return Failure(make_error_code(ZipErrc::Unsupported));
+        }
+        std::string_view name = entry.name;
+        if (entry.isDirectory)
+        {
+            name.remove_suffix(1);
+        }
+        if (auto valid = ValidateName(name); !valid)
+        {
+            return valid;
+        }
+        const auto reserved = ReserveName(name, entry.isDirectory);
+        if (!reserved)
+        {
+            return Failure(reserved.error());
+        }
+        if (!reserved.value())
+        {
+            return Failure(make_error_code(ZipErrc::DuplicateEntry));
+        }
+        m_names.find(name)->second.original = true;
+    }
+    return Success();
+}
+
+Result<void> ZipWriter::Impl::OpenOutput(const FilePath& destination)
+{
+    auto temporary = File::CreateTemporary(destination.parent_path());
+    if (!temporary)
+    {
+        return Failure(temporary.error());
+    }
+    m_temporary = temporary.value().Path();
+    m_stream.Attach(std::move(temporary.value()), 0);
+    m_zipHandle = mz_zip_create();
+    if (m_zipHandle == nullptr)
+    {
+        return Failure(std::errc::not_enough_memory);
+    }
+    mz_zip_set_data_descriptor(m_zipHandle, 0);
+    mz_zip_set_version_madeby(m_zipHandle, VersionMadeBy);
+    const auto status = mz_zip_open(m_zipHandle, m_stream.Handle(), MZ_OPEN_MODE_WRITE);
+    if (status != MZ_OK)
+    {
+        return Failure(WriteError(m_stream, status));
+    }
+    return Success();
+}
+
+Result<void> ZipWriter::Impl::FinishOutput()
+{
     const auto status = mz_zip_close(m_zipHandle);
     mz_zip_delete(&m_zipHandle);
     if (status != MZ_OK || m_stream.Error())
     {
         return Failure(WriteError(m_stream, status));
     }
-    if (auto closed = m_stream.CloseFile(); !closed)
+    return m_stream.CloseFile();
+}
+
+Result<void> ZipWriter::Impl::CopyEntry(ZipReader::Impl& source, const ZipEntry& entry)
+{
+    if (auto checked = source.CheckEntry(entry.index); !checked)
+    {
+        return checked;
+    }
+    auto* input = source.m_zipHandle;
+    auto status = mz_zip_goto_entry(input, source.m_records[entry.index].directoryPosition);
+    mz_zip_file* info = nullptr;
+    if (status == MZ_OK)
+    {
+        status = mz_zip_entry_get_info(input, &info);
+    }
+    if (status == MZ_OK)
+    {
+        status = mz_zip_entry_read_open(input, 1, nullptr);
+    }
+    if (status != MZ_OK || source.m_stream.Error())
+    {
+        return Failure(ReadError(source.m_stream, status));
+    }
+    m_centralDirectorySize +=
+        CentralHeaderSize + info->filename_size + info->extrafield_size + info->comment_size + 32;
+    if (m_centralDirectorySize > MaximumCentralDirectorySize)
+    {
+        return Failure(make_error_code(ZipErrc::LimitExceeded));
+    }
+    // minizip-ng writes comments as C strings and forces Store for directory attributes.
+    // Refuse records that would get a different size or compression method in the header.
+    if (std::string_view(info->comment, info->comment_size).find('\0') != std::string_view::npos ||
+        (entry.compression != ZipCompression::Store &&
+         mz_zip_attrib_is_dir(info->external_fa, info->version_madeby) == MZ_OK))
+    {
+        return Failure(make_error_code(ZipErrc::Unsupported));
+    }
+    auto header = *info;
+    if (entry.uncompressedSize == 0 && entry.compressedSize < UINT32_MAX &&
+        m_stream.Position() < UINT32_MAX)
+    {
+        header.zip64 = MZ_ZIP64_DISABLE;
+    }
+    // A zero level forces Store even in raw mode. Keep the original compression method.
+    status = mz_zip_entry_write_open(m_zipHandle, &header, -1, 1, nullptr);
+    if (status != MZ_OK || m_stream.Error())
+    {
+        return Failure(WriteError(m_stream, status));
+    }
+    m_buffer.resize(TransferBufferSize);
+    auto remaining = entry.compressedSize;
+    while (remaining > 0)
+    {
+        const auto count =
+            static_cast<std::int32_t>(std::min<std::uint64_t>(remaining, m_buffer.size()));
+        const auto read = mz_zip_entry_read(input, m_buffer.data(), count);
+        if (read <= 0 || source.m_stream.Error())
+        {
+            return Failure(ReadError(source.m_stream, read));
+        }
+        if (auto written =
+                WriteData(Span<const std::byte>(m_buffer).first(static_cast<std::size_t>(read)));
+            !written)
+        {
+            return written;
+        }
+        remaining -= static_cast<std::uint64_t>(read);
+    }
+    status = mz_zip_entry_close(input);
+    if (status != MZ_OK || source.m_stream.Error())
+    {
+        return Failure(ReadError(source.m_stream, status));
+    }
+    status = mz_zip_entry_close_raw(
+        m_zipHandle, static_cast<std::int64_t>(entry.uncompressedSize), entry.crc32);
+    if (status != MZ_OK || m_stream.Error())
+    {
+        return Failure(WriteError(m_stream, status));
+    }
+    return Success();
+}
+
+Result<void> ZipWriter::Impl::CopyEntries(ZipReader& reader, bool original)
+{
+    for (const auto& entry : reader.Entries())
+    {
+        std::string_view name = entry.name;
+        if (entry.isDirectory)
+        {
+            name.remove_suffix(1);
+        }
+        const auto found = m_names.find(name);
+        if (found == m_names.end() || found->second.original != original ||
+            found->second.kind != (entry.isDirectory ? NameKind::Directory : NameKind::File) ||
+            (!original && reader.Find(entry.name) != &entry))
+        {
+            continue;
+        }
+        if (auto copied = CopyEntry(*reader.m_impl, entry); !copied)
+        {
+            return copied;
+        }
+    }
+    return Success();
+}
+
+Result<void> ZipWriter::Impl::Commit()
+{
+    if (m_error)
+    {
+        return Failure(m_error);
+    }
+    if (m_original.IsOpen() && !m_changed)
+    {
+        return Success();
+    }
+
+    // Only rewriting or removing a newly streamed entry needs a second output file.
+    Impl compact;
+    auto& output = m_hasObsoleteWrites ? compact : *this;
+    if (m_hasObsoleteWrites)
+    {
+        if (auto finished = FinishOutput(); !finished)
+        {
+            return finished;
+        }
+        ZipReader staged;
+        if (auto opened = staged.Open(m_temporary); !opened)
+        {
+            return opened;
+        }
+        if (auto opened = compact.OpenOutput(m_destination); !opened)
+        {
+            return opened;
+        }
+        compact.m_names = std::move(m_names);
+        if (auto copied = compact.CopyEntries(staged, false); !copied)
+        {
+            return copied;
+        }
+    }
+    if (m_original.IsOpen())
+    {
+        const char* comment = nullptr;
+        if (mz_zip_get_comment(m_original.m_impl->m_zipHandle, &comment) == MZ_OK)
+        {
+            const auto status = mz_zip_set_comment(output.m_zipHandle, comment);
+            if (status != MZ_OK)
+            {
+                return Failure(WriteError(output.m_stream, status));
+            }
+        }
+        if (auto copied = output.CopyEntries(m_original, true); !copied)
+        {
+            return copied;
+        }
+        m_original.Close();
+    }
+    if (auto closed = output.FinishOutput(); !closed)
     {
         return closed;
     }
-    os::replace(m_temporary, m_destination);
-    m_temporary.clear();
+    os::replace(output.m_temporary, m_destination);
+    output.m_temporary.clear();
     return Success();
 }
 
@@ -1068,38 +1354,85 @@ Result<void> ZipWriter::Impl::ValidateName(std::string_view name) noexcept
     return Success();
 }
 
-Result<bool> ZipWriter::Impl::ReserveName(std::string_view name, bool isDirectory)
+Result<bool> ZipWriter::Impl::ReserveName(std::string_view name, bool isDirectory, bool replace)
 {
-    for (auto end = name.find('/'); end != std::string_view::npos; end = name.find('/', end + 1))
+    const auto kind = isDirectory ? NameKind::Directory : NameKind::File;
+    auto [found, inserted] = m_names.try_emplace(std::string(name), Name{kind});
+    if (!inserted)
     {
-        const auto parent = name.substr(0, end);
-        if (const auto found = m_names.find(parent); found == m_names.end())
+        auto& current = found->second;
+        if (isDirectory && current.kind == NameKind::Directory)
         {
-            m_names.emplace(parent, NameKind::ImpliedDirectory);
+            return Success(false);
         }
-        else if (found->second == NameKind::File)
+        if (replace && current.kind == NameKind::File)
+        {
+            m_hasObsoleteWrites |= !current.original;
+            current.original = false;
+            return Success(true);
+        }
+        if (!isDirectory || current.kind != NameKind::ImpliedDirectory)
         {
             return Failure(make_error_code(ZipErrc::DuplicateEntry));
         }
+        current.kind = kind;
     }
+    for (auto end = name.find('/'); end != std::string_view::npos; end = name.find('/', end + 1))
+    {
+        const auto parent = name.substr(0, end);
+        auto it = m_names.find(parent);
+        if (it == m_names.end())
+        {
+            it = m_names.emplace(parent, Name{NameKind::ImpliedDirectory}).first;
+        }
+        else if (it->second.kind == NameKind::File)
+        {
+            return Failure(make_error_code(ZipErrc::DuplicateEntry));
+        }
+        ++it->second.descendants;
+    }
+    return Success(true);
+}
 
+Result<void> ZipWriter::Impl::Remove(std::string_view name)
+{
+    const bool directory = name.ends_with('/');
+    if (directory)
+    {
+        name.remove_suffix(1);
+    }
+    if (auto valid = ValidateName(name); !valid)
+    {
+        return valid;
+    }
     const auto found = m_names.find(name);
-    if (found == m_names.end())
+    if (found == m_names.end() || (directory && found->second.kind == NameKind::File))
     {
-        m_names.emplace(name, isDirectory ? NameKind::Directory : NameKind::File);
-        return Success(true);
+        return Failure(make_error_code(ZipErrc::EntryNotFound));
     }
-    if (!isDirectory || found->second == NameKind::File)
+    if (found->second.descendants != 0)
     {
-        return Failure(make_error_code(ZipErrc::DuplicateEntry));
+        return Failure(std::errc::directory_not_empty);
     }
-    return Success(std::exchange(found->second, NameKind::Directory) == NameKind::ImpliedDirectory);
+    m_changed = true;
+    m_hasObsoleteWrites |= !found->second.original;
+    m_names.erase(found);
+    for (auto end = name.find('/'); end != std::string_view::npos; end = name.find('/', end + 1))
+    {
+        const auto parent = m_names.find(name.substr(0, end));
+        if (--parent->second.descendants == 0 && parent->second.kind == NameKind::ImpliedDirectory)
+        {
+            m_names.erase(parent);
+        }
+    }
+    return Success();
 }
 
 Result<void> ZipWriter::Impl::BeginEntry(
     const std::string& storedName, bool isDirectory, std::uint64_t size,
     std::int64_t modifiedUnixTime, [[maybe_unused]] std::uint32_t permissions)
 {
+    m_changed = true;
     // Name, extended timestamp, and a possible Zip64 field.
     m_centralDirectorySize += CentralHeaderSize + storedName.size() + 9 + 32;
     if (m_centralDirectorySize > MaximumCentralDirectorySize)
@@ -1181,13 +1514,14 @@ Result<void> ZipWriter::Impl::EndEntry() noexcept
     return Success();
 }
 
-Result<void> ZipWriter::Impl::AddBytes(std::string_view name, Span<const std::byte> content)
+Result<void> ZipWriter::Impl::AddBytes(
+    std::string_view name, Span<const std::byte> content, bool replace)
 {
     if (auto valid = ValidateName(name); !valid)
     {
         return valid;
     }
-    if (const auto reserved = ReserveName(name, /*isDirectory=*/false); !reserved)
+    if (const auto reserved = ReserveName(name, /*isDirectory=*/false, replace); !reserved)
     {
         return Failure(reserved.error());
     }
@@ -1203,7 +1537,7 @@ Result<void> ZipWriter::Impl::AddBytes(std::string_view name, Span<const std::by
     return EndEntry();
 }
 
-Result<void> ZipWriter::Impl::AddFile(std::string_view name, const FilePath& source)
+Result<void> ZipWriter::Impl::AddFile(std::string_view name, const FilePath& source, bool replace)
 {
     if (auto valid = ValidateName(name); !valid)
     {
@@ -1235,7 +1569,7 @@ Result<void> ZipWriter::Impl::AddFile(std::string_view name, const FilePath& sou
     permissions = static_cast<std::uint32_t>(status.permissions()) & 0777;
 #endif
 
-    if (const auto reserved = ReserveName(name, /*isDirectory=*/false); !reserved)
+    if (const auto reserved = ReserveName(name, /*isDirectory=*/false, replace); !reserved)
     {
         return Failure(reserved.error());
     }
@@ -1349,7 +1683,8 @@ Result<ZipWriter::Impl::SourceLevel> ZipWriter::Impl::ListSource(
     return Success(std::move(level));
 }
 
-Result<void> ZipWriter::Impl::AddDirectory(std::string_view entryPrefix, const FilePath& source)
+Result<void> ZipWriter::Impl::AddDirectory(
+    std::string_view entryPrefix, const FilePath& source, bool replace)
 {
     std::string prefix(entryPrefix);
     if (prefix.ends_with('/'))
@@ -1386,7 +1721,7 @@ Result<void> ZipWriter::Impl::AddDirectory(std::string_view entryPrefix, const F
         auto name = level.prefix + item.name;
         if (!item.isDirectory)
         {
-            if (auto added = AddFile(name, item.path); !added)
+            if (auto added = AddFile(name, item.path, replace); !added)
             {
                 return added;
             }
@@ -1449,30 +1784,19 @@ Result<void> ZipWriter::Open(const FilePath& path, const ZipWriteOptions& option
                                                          : std::errc::invalid_argument);
             }
 
-            auto temporary = File::CreateTemporary(destination.parent_path());
-            if (!temporary)
-            {
-                return Failure(temporary.error());
-            }
-            // From here the Impl owns the temporary file and removes it on failure.
             auto impl = std::make_unique<Impl>();
-            impl->m_temporary = temporary.value().Path();
-            impl->m_stream.Attach(std::move(temporary.value()), 0);
             impl->m_destination = std::move(destination);
             impl->m_options = options;
-            impl->m_zipHandle = mz_zip_create();
-            if (impl->m_zipHandle == nullptr)
+            if (!options.overwrite && status.type() == FileType::regular)
             {
-                return Failure(std::errc::not_enough_memory);
+                if (auto loaded = impl->LoadOriginal(); !loaded)
+                {
+                    return loaded;
+                }
             }
-            // The file is seekable, so sizes go into the headers instead of trailing records.
-            mz_zip_set_data_descriptor(impl->m_zipHandle, 0);
-            mz_zip_set_version_madeby(impl->m_zipHandle, VersionMadeBy);
-            if (const auto opened =
-                    mz_zip_open(impl->m_zipHandle, impl->m_stream.Handle(), MZ_OPEN_MODE_WRITE);
-                opened != MZ_OK)
+            if (auto opened = impl->OpenOutput(impl->m_destination); !opened)
             {
-                return Failure(WriteError(impl->m_stream, opened));
+                return opened;
             }
             m_impl = std::move(impl);
             return Success();
@@ -1493,6 +1817,23 @@ Result<void> ZipWriter::Close() noexcept
 bool ZipWriter::IsOpen() const noexcept
 {
     return m_impl != nullptr;
+}
+
+bool ZipWriter::Contains(std::string_view entryName) const noexcept
+{
+    if (!m_impl)
+    {
+        return false;
+    }
+    const bool directory = entryName.ends_with('/');
+    if (directory)
+    {
+        entryName.remove_suffix(1);
+    }
+    const auto found = m_impl->m_names.find(entryName);
+    return found != m_impl->m_names.end() &&
+           (found->second.kind == Impl::NameKind::Directory ||
+            (!directory && found->second.kind == Impl::NameKind::File));
 }
 
 Result<void> ZipWriter::AddBytes(std::string_view entryName, Span<const std::byte> content) noexcept
@@ -1518,13 +1859,69 @@ Result<void> ZipWriter::AddFile(std::string_view entryName, const FilePath& sour
     return m_impl->Run([&] { return m_impl->AddFile(entryName, source); });
 }
 
+Result<void> ZipWriter::AddDirectory(std::string_view entryName) noexcept
+{
+    if (!m_impl)
+    {
+        return Failure(std::errc::bad_file_descriptor);
+    }
+    if (entryName.ends_with('/'))
+    {
+        entryName.remove_suffix(1);
+    }
+    return m_impl->Run([&] { return m_impl->AddDirectoryEntry(entryName); });
+}
+
 Result<void> ZipWriter::AddDirectory(std::string_view entryPrefix, const FilePath& source) noexcept
 {
     if (!m_impl)
     {
         return Failure(std::errc::bad_file_descriptor);
     }
-    return m_impl->Run([&] { return m_impl->AddDirectory(entryPrefix, source); });
+    return m_impl->Run([&] { return m_impl->AddDirectory(entryPrefix, source, false); });
+}
+
+Result<void> ZipWriter::WriteBytes(
+    std::string_view entryName, Span<const std::byte> content) noexcept
+{
+    if (!m_impl)
+    {
+        return Failure(std::errc::bad_file_descriptor);
+    }
+    return m_impl->Run([&] { return m_impl->AddBytes(entryName, content, true); });
+}
+
+Result<void> ZipWriter::WriteText(std::string_view entryName, std::string_view content) noexcept
+{
+    return WriteBytes(entryName, std::as_bytes(std::span(content)));
+}
+
+Result<void> ZipWriter::WriteFile(std::string_view entryName, const FilePath& source) noexcept
+{
+    if (!m_impl)
+    {
+        return Failure(std::errc::bad_file_descriptor);
+    }
+    return m_impl->Run([&] { return m_impl->AddFile(entryName, source, true); });
+}
+
+Result<void> ZipWriter::WriteDirectory(
+    std::string_view entryPrefix, const FilePath& source) noexcept
+{
+    if (!m_impl)
+    {
+        return Failure(std::errc::bad_file_descriptor);
+    }
+    return m_impl->Run([&] { return m_impl->AddDirectory(entryPrefix, source, true); });
+}
+
+Result<void> ZipWriter::Remove(std::string_view entryName) noexcept
+{
+    if (!m_impl)
+    {
+        return Failure(std::errc::bad_file_descriptor);
+    }
+    return m_impl->Run([&] { return m_impl->Remove(entryName); });
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1545,7 +1942,9 @@ Result<void> CreateZip(
                     error ? error : std::make_error_code(std::errc::no_such_file_or_directory));
             }
             ZipWriter writer;
-            if (auto opened = writer.Open(archive, options); !opened)
+            auto createOptions = options;
+            createOptions.overwrite = true;
+            if (auto opened = writer.Open(archive, createOptions); !opened)
             {
                 return opened;
             }

@@ -135,12 +135,20 @@ public:
         std::string_view name,
         std::uint64_t maxEntrySize = std::numeric_limits<std::uint64_t>::max()) noexcept;
 
+    // Stream and check sizes and CRC-32 without extracting to disk or retaining the data.
+    // Verify() checks all entries in directory order and stops at the first error.
+    [[nodiscard]] Result<void> Verify() noexcept;
+    [[nodiscard]] Result<void> Verify(const ZipEntry& entry) noexcept;
+
     // Streams one entry to a file whose parent directory exists, ignoring the entry name.
     // The entry must come from this reader, as for ReadBytes. Exceeding maxEntrySize reports
     // LimitExceeded without changing the destination. Other extraction failures remove any
     // partial file. Directory entries report is_a_directory.
     [[nodiscard]] Result<void> ExtractFile(
         const ZipEntry& entry, const FilePath& destinationFile,
+        const ZipExtractOptions& options = {}) noexcept;
+    [[nodiscard]] Result<void> ExtractFile(
+        std::string_view name, const FilePath& destinationFile,
         const ZipExtractOptions& options = {}) noexcept;
 
     // Extracts every entry below the destination, creating it if needed. Before anything is
@@ -158,6 +166,7 @@ public:
         const FilePath& destinationDirectory, const ZipExtractOptions& options = {}) noexcept;
 
 private:
+    friend class ZipWriter;
     struct Impl;
     std::unique_ptr<Impl> m_impl;
 }; // class ZipReader
@@ -165,15 +174,16 @@ private:
 struct ZipWriteOptions
 {
     ZipCompression compression = ZipCompression::Deflate;
-    int level = 6; // Deflate effort from 1 (fastest) to 9 (smallest).
+    int level = 6;          // Deflate effort from 1 (fastest) to 9 (smallest).
+    bool overwrite = false; // Start from scratch instead of keeping existing archive entries.
 };
 
-// Writes a new ZIP archive, switching to Zip64 where sizes require it. The archive is
+// Creates or updates a ZIP archive, switching to Zip64 where sizes require it. The archive is
 // written to a temporary file next to the destination and replaces it only when Close()
 // succeeds, so a failed or abandoned writer leaves the destination untouched. Replacement
 // follows File::WriteBytes: at most 0600 on POSIX, and no crash durability guarantee.
 //
-// The first failed Add* call invalidates the archive: later calls and Close() return the
+// The first failed modification invalidates the archive: later modifications and Close() return the
 // same error and nothing is committed. Move-only; concurrent use is not supported.
 // Operations on a closed writer report bad_file_descriptor.
 class ZipWriter
@@ -189,7 +199,11 @@ public:
     ZipWriter(ZipWriter&& other) noexcept;
     ZipWriter& operator=(ZipWriter&& other) noexcept;
 
-    // The parent directory must exist. An unsupported level or destination reports
+    // Creates a missing archive. Unless overwrite is set, an existing archive must have
+    // unique, writer-compatible names and supported entries. Unchanged entries are copied
+    // after new entries without recompression or CRC verification. Closing an unmodified
+    // existing archive leaves it untouched. The parent directory must exist.
+    // An unsupported level or destination reports
     // invalid_argument, and an existing directory is_a_directory. On failure the writer
     // keeps its current archive; on success an unfinished one is discarded.
     [[nodiscard]] Result<void> Open(
@@ -197,11 +211,14 @@ public:
     // Finishes the archive and replaces the destination. Always leaves the writer closed.
     [[nodiscard]] Result<void> Close() noexcept;
     [[nodiscard]] bool IsOpen() const noexcept;
+    // Includes pending changes, but not implicit parent directories. A trailing '/' matches
+    // only a directory. A closed writer has no entries.
+    [[nodiscard]] bool Contains(std::string_view entryName) const noexcept;
 
     // Entry names are UTF-8 relative paths with '/' separators: non-empty segments other
     // than "." and "..", without '\' or control characters, at most 65535 bytes. Other names
     // report UnsafeEntryName, or illegal_byte_sequence if not UTF-8. A name can be added
-    // once and cannot also be a directory of another entry.
+    // only if absent and cannot also be a directory of another entry.
     [[nodiscard]] Result<void> AddBytes(
         std::string_view entryName, Span<const std::byte> content) noexcept;
     [[nodiscard]] Result<void> AddText(
@@ -209,6 +226,9 @@ public:
     // Streams a regular file, following symlinks, and records its modification time and
     // POSIX permissions. A source that grows meanwhile is stored up to its initial size.
     [[nodiscard]] Result<void> AddFile(std::string_view entryName, const FilePath& source) noexcept;
+    // Add a directory entry without reading a source tree. A trailing '/' is optional.
+    // An existing directory entry is left unchanged.
+    [[nodiscard]] Result<void> AddDirectory(std::string_view entryName) noexcept;
     // Adds a directory tree below entryPrefix, or at the archive root if it is empty.
     // Entries are written in byte order of their UTF-8 names, directories before their
     // contents, so equal trees produce equal entry lists. Empty directories are kept.
@@ -217,12 +237,28 @@ public:
     [[nodiscard]] Result<void> AddDirectory(
         std::string_view entryPrefix, const FilePath& source) noexcept;
 
+    // Like Add*, but replace an existing file of the same name.
+    [[nodiscard]] Result<void> WriteBytes(
+        std::string_view entryName, Span<const std::byte> content) noexcept;
+    [[nodiscard]] Result<void> WriteText(
+        std::string_view entryName, std::string_view content) noexcept;
+    [[nodiscard]] Result<void> WriteFile(
+        std::string_view entryName, const FilePath& source) noexcept;
+    // Like AddDirectory(prefix, source), but replace matching files. Entries absent from
+    // the source tree are retained. File/directory conflicts still fail.
+    [[nodiscard]] Result<void> WriteDirectory(
+        std::string_view entryPrefix, const FilePath& source) noexcept;
+    // Remove a file or an empty directory (with an optional trailing slash).
+    // A missing entry reports EntryNotFound.
+    [[nodiscard]] Result<void> Remove(std::string_view entryName) noexcept;
+
 private:
     struct Impl;
     std::unique_ptr<Impl> m_impl;
 }; // class ZipWriter
 
 // Creates an archive from a directory's contents, or from one file stored under its name.
+// Always replaces the entire archive regardless of options.overwrite.
 [[nodiscard]] Result<void> CreateZip(
     const FilePath& archive, const FilePath& source, const ZipWriteOptions& options = {}) noexcept;
 // Opens an archive and extracts it with ZipReader::ExtractAll.
