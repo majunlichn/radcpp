@@ -147,6 +147,9 @@ set(RAD_SOURCES
     src/rad/IO/Private/JsonSchema/JsonSchemaValues.cpp
     src/rad/IO/Private/Zip/ZipEntryName.h
     src/rad/IO/Private/Zip/ZipEntryName.cpp
+    src/rad/IO/Private/Zip/ZipEntryTable.h
+    src/rad/IO/Private/Zip/ZipEntryTable.cpp
+    src/rad/IO/Private/Zip/ZipError.h
     src/rad/IO/Private/Zip/ZipStream.h
     src/rad/IO/Private/Zip/ZipStream.cpp
     src/rad/IO/Logging.h
@@ -209,6 +212,7 @@ set(RAD_TEST_SOURCES
     src/rad/IO/Private/JsonSchema/JsonSchemaReferences.test.cpp
     src/rad/IO/Private/JsonSchema/JsonSchemaValues.test.cpp
     src/rad/IO/Private/Zip/ZipEntryName.test.cpp
+    src/rad/IO/Private/Zip/ZipEntryTable.test.cpp
     src/rad/IO/Logging.test.cpp
     src/rad/IO/Zip.test.cpp
     src/rad/Math/BoundingBox.test.cpp

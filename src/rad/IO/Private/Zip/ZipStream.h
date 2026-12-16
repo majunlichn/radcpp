@@ -40,6 +40,7 @@ public:
     // The mz_stream to hand to minizip-ng. Stable for the lifetime of this object.
     [[nodiscard]] void* Handle() noexcept { return &m_bridge; }
     [[nodiscard]] const std::error_code& Error() const noexcept { return m_error; }
+    [[nodiscard]] const FilePath& Path() const noexcept { return m_file.Path(); }
     // Latches an error unless one is already set.
     void Fail(std::error_code error) noexcept;
 

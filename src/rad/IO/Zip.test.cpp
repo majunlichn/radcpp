@@ -54,10 +54,10 @@ struct TestDirectory
 };
 
 template <typename T, typename Error>
-void ExpectError(const rad::Result<T>& result, Error expected)
+void ExpectError(const rad::ZipResult<T>& result, Error expected)
 {
     ASSERT_FALSE(result);
-    EXPECT_TRUE(result.error() == expected) << result.error().message();
+    EXPECT_TRUE(result.error() == expected) << rad::FormatZipError(result.error());
 }
 
 [[nodiscard]] std::span<const std::byte> AsBytes(std::string_view text)
@@ -282,10 +282,10 @@ TEST(ZipWriter, RoundTrip)
         {
             SCOPED_TRACE(name);
             const auto text = reader.ReadText(name);
-            ASSERT_TRUE(text) << text.error().message();
+            ASSERT_TRUE(text) << rad::FormatZipError(text.error());
             EXPECT_TRUE(text.value() == content);
             const auto bytes = reader.ReadBytes(*reader.Find(name));
-            ASSERT_TRUE(bytes) << bytes.error().message();
+            ASSERT_TRUE(bytes) << rad::FormatZipError(bytes.error());
             EXPECT_TRUE(std::ranges::equal(bytes.value(), AsBytes(content)));
         }
 
@@ -296,7 +296,7 @@ TEST(ZipWriter, RoundTrip)
         ASSERT_TRUE(memoryReader.OpenMemory(archive.value()));
         EXPECT_EQ(EntryNames(memoryReader), EntryNames(reader));
         const auto text = memoryReader.ReadText("from-file.txt");
-        ASSERT_TRUE(text) << text.error().message();
+        ASSERT_TRUE(text) << rad::FormatZipError(text.error());
         EXPECT_TRUE(text.value() == compressible);
     }
 }
@@ -545,7 +545,10 @@ TEST(ZipWriter, RejectsConflictingArchiveEntries)
         ASSERT_NO_FATAL_FAILURE(RenameEntry(conflict, 1, name));
         ASSERT_TRUE(rad::File::WriteBytes(path, conflict));
         rad::ZipWriter writer;
-        ASSERT_NO_FATAL_FAILURE(ExpectError(writer.Open(path), ZipErrc::DuplicateEntry));
+        const auto opened = writer.Open(path);
+        ASSERT_NO_FATAL_FAILURE(ExpectError(opened, ZipErrc::DuplicateEntry));
+        EXPECT_EQ(opened.error().entryName, name == std::string_view("a") ? "a" : "c/d");
+        EXPECT_EQ(opened.error().path, path);
         EXPECT_EQ(rad::File::ReadAllBytes(path).value(), conflict);
         ASSERT_TRUE(writer.Open(path, ZipWriteMode::Create));
         ASSERT_TRUE(writer.Close());
@@ -658,9 +661,44 @@ TEST(ZipWriter, PreservesOriginalOnCopyFailure)
     rad::ZipWriter writer;
     ASSERT_TRUE(writer.Open(path));
     ASSERT_TRUE(writer.AddText("new", "content"));
-    ASSERT_NO_FATAL_FAILURE(ExpectError(writer.Close(), ZipErrc::InvalidArchive));
+    const auto closed = writer.Close();
+    ASSERT_NO_FATAL_FAILURE(ExpectError(closed, ZipErrc::InvalidArchive));
+    EXPECT_EQ(closed.error().entryName, "keep");
+    EXPECT_EQ(closed.error().path, std::filesystem::absolute(path));
     EXPECT_EQ(rad::File::ReadAllBytes(path).value(), original);
     EXPECT_EQ(ReadTree(directory.path).size(), 1U);
+}
+
+TEST(ZipWriter, RetainsFirstDirectoryError)
+{
+    const TestDirectory directory;
+    ASSERT_TRUE(directory.created);
+    const auto source = directory.path / "source";
+    const auto child = source / "sub" / "file.txt";
+    ASSERT_NO_FATAL_FAILURE(WriteFile(child, "new"));
+    rad::ZipWriter writer;
+    ASSERT_TRUE(writer.Open(directory.path / "archive.zip"));
+    ASSERT_TRUE(writer.AddText("prefix/sub/file.txt", "old"));
+
+    // A nested failure identifies the actual file, not just the source tree.
+    {
+        const auto added = writer.AddDirectory("prefix", source);
+        ASSERT_NO_FATAL_FAILURE(ExpectError(added, ZipErrc::DuplicateEntry));
+        EXPECT_EQ(added.error().entryName, "prefix/sub/file.txt");
+        EXPECT_EQ(added.error().path, child);
+    }
+
+    // Later operations retain the original context, even after closing the writer.
+    {
+        const auto next = writer.Remove("unrelated");
+        const auto closed = writer.Close();
+        for (const auto* result : {&next, &closed})
+        {
+            ASSERT_NO_FATAL_FAILURE(ExpectError(*result, ZipErrc::DuplicateEntry));
+            EXPECT_EQ(result->error().entryName, "prefix/sub/file.txt");
+            EXPECT_EQ(result->error().path, child);
+        }
+    }
 }
 
 TEST(ZipWriter, EditsDirectoryEntries)
@@ -708,7 +746,7 @@ TEST(ZipWriter, ValidatesEntryNames)
     {
         rad::ZipWriter writer;
         EXPECT_TRUE(writer.Open(path));
-        rad::Result<void> result = rad::Success();
+        rad::ZipResult<void> result = rad::Success();
         for (const auto name : names)
         {
             result = writer.AddText(name, "x");
@@ -725,7 +763,7 @@ TEST(ZipWriter, ValidatesEntryNames)
     }
     ASSERT_NO_FATAL_FAILURE(ExpectError(add({"a\xFF"}), std::errc::illegal_byte_sequence));
     ASSERT_NO_FATAL_FAILURE(
-        ExpectError(add({std::string(70000, 'a')}), std::errc::filename_too_long));
+        ExpectError(add({std::string(65534, 'a') + "\xC3\xA9"}), std::errc::filename_too_long));
 
     // Names that only Windows cannot extract are still valid archive content.
     EXPECT_TRUE(add({"aux.c", "a:b", "what?.txt", "trailing."}));
@@ -737,6 +775,46 @@ TEST(ZipWriter, ValidatesEntryNames)
         ASSERT_NO_FATAL_FAILURE(ExpectError(add({"a", "a/b"}), ZipErrc::DuplicateEntry));
         ASSERT_NO_FATAL_FAILURE(ExpectError(add({"a/b/c", "a/b"}), ZipErrc::DuplicateEntry));
         ASSERT_NO_FATAL_FAILURE(ExpectError(add({"a/b/c", "a"}), ZipErrc::DuplicateEntry));
+    }
+}
+
+TEST(ZipWriter, LimitsStoredNameBytes)
+{
+    const TestDirectory directory;
+    ASSERT_TRUE(directory.created);
+    const auto path = directory.path / "archive.zip";
+    const auto file = std::string(65533, 'a') + "\xC3\xA9";
+    const std::string folder(65534, 'b');
+    rad::ZipWriter writer;
+
+    // Both stored names fill the 16-bit length field, including the directory marker.
+    {
+        ASSERT_TRUE(writer.Open(path));
+        ASSERT_TRUE(writer.AddText(file, "data"));
+        ASSERT_TRUE(writer.AddDirectory(folder));
+        ASSERT_TRUE(writer.Close());
+        rad::ZipReader reader;
+        ASSERT_TRUE(reader.Open(path));
+        ASSERT_NE(reader.Find(file), nullptr);
+        EXPECT_EQ(reader.ReadText(file).value(), "data");
+        ASSERT_NE(reader.Find(folder + '/'), nullptr);
+        EXPECT_TRUE(reader.Find(folder + '/')->isDirectory);
+    }
+
+    // The same byte budget applies when loading and editing an existing directory.
+    {
+        ASSERT_TRUE(writer.Open(path));
+        ASSERT_TRUE(writer.Remove(file));
+        ASSERT_TRUE(writer.Remove(folder + '/'));
+        ASSERT_TRUE(writer.Close());
+    }
+
+    // An implicit or explicit trailing slash would exceed the limit by one byte.
+    for (const auto& suffix : {"x", "x/"})
+    {
+        ASSERT_TRUE(writer.Open(path));
+        ASSERT_NO_FATAL_FAILURE(
+            ExpectError(writer.AddDirectory(folder + suffix), std::errc::filename_too_long));
     }
 }
 
@@ -863,6 +941,92 @@ TEST(ZipWriter, WritesZip64ForManyEntries)
     }
 }
 
+TEST(ZipReader, ReadChunks)
+{
+    const TestDirectory directory;
+    ASSERT_TRUE(directory.created);
+    const auto content = RandomText(700000);
+    for (const auto method : {rad::ZipCompression::Store, rad::ZipCompression::Deflate})
+    {
+        SCOPED_TRACE(static_cast<int>(method));
+        auto archive = MakeArchive(
+            directory.path / "chunks.zip", {{"data", content}, {"empty", ""}}, {method});
+        rad::ZipReader reader;
+        std::size_t calls = 0;
+        std::size_t offset = 0;
+        const auto consume = [&](rad::Span<const std::byte> chunk)
+        {
+            EXPECT_FALSE(chunk.empty());
+            EXPECT_TRUE(std::ranges::equal(chunk, AsBytes(content).subspan(offset, chunk.size())));
+            offset += chunk.size();
+            ++calls;
+            return rad::Success();
+        };
+
+        // Rejected reads and empty entries do not deliver any bytes.
+        {
+            ASSERT_TRUE(reader.OpenMemory(archive, {.maxEntrySize = content.size() - 1}));
+            ASSERT_NO_FATAL_FAILURE(
+                ExpectError(reader.ReadChunks("data", consume), ZipErrc::LimitExceeded));
+            ASSERT_NO_FATAL_FAILURE(
+                ExpectError(reader.ReadChunks("missing", consume), ZipErrc::EntryNotFound));
+            ASSERT_NO_FATAL_FAILURE(
+                ExpectError(reader.ReadChunks("empty", {}), std::errc::invalid_argument));
+            ASSERT_TRUE(reader.ReadChunks("empty", consume));
+            EXPECT_EQ(calls, 0U);
+        }
+
+        // Both overloads stream in order. A late CRC error does not retract delivered data.
+        {
+            ASSERT_TRUE(reader.OpenMemory(archive, {.maxEntrySize = content.size()}));
+            ASSERT_TRUE(reader.ReadChunks(reader.Entries()[0], consume));
+            EXPECT_GT(calls, 1U);
+            EXPECT_EQ(offset, content.size());
+            reader.Close();
+            offset = 0;
+            const auto crc = CentralHeader(archive, 0) + CentralCrc;
+            SetField(archive, crc, 4, GetField(archive, crc, 4) ^ 1U);
+            ASSERT_TRUE(reader.OpenMemory(archive));
+            ASSERT_NO_FATAL_FAILURE(
+                ExpectError(reader.ReadChunks("data", consume), ZipErrc::ChecksumMismatch));
+            EXPECT_EQ(offset, content.size());
+        }
+    }
+}
+
+TEST(ZipReader, StopsStreamingOnCallbackFailure)
+{
+    const TestDirectory directory;
+    ASSERT_TRUE(directory.created);
+    const auto content = CompressibleText(700000);
+    const auto archive = MakeArchive(directory.path / "stop.zip", {{"data", content}});
+    rad::ZipReader reader;
+    ASSERT_TRUE(reader.OpenMemory(archive));
+
+    // Cancellation stops on the first chunk and preserves the consumer's error.
+    {
+        int calls = 0;
+        const auto cancel = [&](rad::Span<const std::byte>)
+        {
+            ++calls;
+            return rad::Failure(std::errc::operation_canceled);
+        };
+        const auto result = reader.ReadChunks("data", cancel);
+        ASSERT_NO_FATAL_FAILURE(ExpectError(result, std::errc::operation_canceled));
+        EXPECT_EQ(result.error().entryName, "data");
+        EXPECT_EQ(calls, 1);
+        ASSERT_TRUE(reader.Verify());
+    }
+
+    // Consumer exceptions propagate, but the entry is still closed for the next read.
+    {
+        const auto fail = [](rad::Span<const std::byte>) -> rad::Result<void>
+        { throw std::system_error(std::make_error_code(std::errc::io_error)); };
+        EXPECT_THROW(static_cast<void>(reader.ReadChunks("data", fail)), std::system_error);
+        EXPECT_EQ(reader.ReadText("data").value(), content);
+    }
+}
+
 TEST(ZipReader, Verify)
 {
     const TestDirectory directory;
@@ -880,9 +1044,38 @@ TEST(ZipReader, Verify)
     SetField(archive, crc, 4, GetField(archive, crc, 4) ^ 1U);
     ASSERT_TRUE(reader.OpenMemory(archive));
     ASSERT_TRUE(reader.Verify(reader.Entries()[0]));
-    ASSERT_NO_FATAL_FAILURE(ExpectError(reader.Verify(), ZipErrc::ChecksumMismatch));
+    const auto verified = reader.Verify();
+    ASSERT_NO_FATAL_FAILURE(ExpectError(verified, ZipErrc::ChecksumMismatch));
+    EXPECT_EQ(verified.error().entryName, "data");
+    EXPECT_TRUE(verified.error().path.empty());
     ASSERT_NO_FATAL_FAILURE(
         ExpectError(reader.Verify(reader.Entries()[1]), ZipErrc::ChecksumMismatch));
+}
+
+TEST(ZipReader, ReportsArchiveAndEntry)
+{
+    const TestDirectory directory;
+    ASSERT_TRUE(directory.created);
+    const auto path = directory.path / "archive.zip";
+    ASSERT_FALSE(MakeArchive(path, {{"entry", "data"}}).empty());
+    rad::ZipReader reader;
+    ASSERT_TRUE(reader.Open(path));
+    const auto result = reader.ReadText(std::string("missing.txt"));
+    const auto destination = directory.path / "out.txt";
+    const auto missing = reader.ExtractFile("missing.txt", destination);
+    ASSERT_NO_FATAL_FAILURE(ExpectError(missing, ZipErrc::EntryNotFound));
+    EXPECT_EQ(missing.error().path, destination);
+    reader.Close();
+    const auto closed = reader.ExtractFile("missing.txt", destination);
+    ASSERT_NO_FATAL_FAILURE(ExpectError(closed, std::errc::bad_file_descriptor));
+    EXPECT_EQ(closed.error().path, destination);
+    ASSERT_NO_FATAL_FAILURE(ExpectError(result, ZipErrc::EntryNotFound));
+    EXPECT_EQ(result.error().entryName, "missing.txt");
+    EXPECT_EQ(result.error().path, path);
+    const auto message = rad::FormatZipError(result.error());
+    EXPECT_NE(message.find(result.error().code.message()), std::string::npos);
+    EXPECT_NE(message.find("missing.txt"), std::string::npos);
+    EXPECT_NE(message.find("archive.zip"), std::string::npos);
 }
 
 TEST(ZipReader, LooksUpEntries)
@@ -890,7 +1083,7 @@ TEST(ZipReader, LooksUpEntries)
     const TestDirectory directory;
     ASSERT_TRUE(directory.created);
     const auto archive = MakeArchive(directory.path / "a.zip", {{"a.txt", "A"}, {"b.txt", "B"}});
-    const auto other = MakeArchive(directory.path / "b.zip", {{"c.txt", "C"}});
+    const auto other = MakeArchive(directory.path / "b.zip", {{"c.txt", "C"}, {"b.txt", "other"}});
 
     rad::ZipReader reader;
     // A closed reader has no entries and fails every read.
@@ -905,21 +1098,26 @@ TEST(ZipReader, LooksUpEntries)
     }
 
     ASSERT_TRUE(reader.OpenMemory(archive));
-    // Lookup is exact, and entries of another archive are not accepted.
+    // Name lookup is exact.
     {
         EXPECT_EQ(reader.Find("A.TXT"), nullptr);
         EXPECT_EQ(reader.Find("a.txt/"), nullptr);
         ASSERT_NO_FATAL_FAILURE(ExpectError(reader.ReadText("A.TXT"), ZipErrc::EntryNotFound));
+    }
 
+    // Only the index and name identify a record, even across readers.
+    {
         rad::ZipReader otherReader;
         ASSERT_TRUE(otherReader.OpenMemory(other));
         ASSERT_NO_FATAL_FAILURE(
             ExpectError(reader.ReadText(otherReader.Entries()[0]), std::errc::invalid_argument));
+        const auto snapshot = otherReader.Entries()[1];
+        otherReader.Close();
+        EXPECT_EQ(reader.ReadText(snapshot).value(), "B");
         rad::ZipEntry outOfRange = reader.Entries()[1];
         outOfRange.index = 2;
         ASSERT_NO_FATAL_FAILURE(
             ExpectError(reader.ReadBytes(outOfRange), std::errc::invalid_argument));
-        EXPECT_EQ(reader.ReadText(rad::ZipEntry(reader.Entries()[1])).value(), "B");
     }
 
     // A failed Open keeps the current archive; Close releases it.
@@ -946,8 +1144,10 @@ TEST(ZipReader, LimitsCentralDirectory)
         ASSERT_TRUE(reader.Open(path, {.maxEntries = 2, .maxTotalNameBytes = 6}));
         ASSERT_NO_FATAL_FAILURE(ExpectError(
             reader.OpenMemory(archive, {.maxEntries = 1}), ZipErrc::LimitExceeded));
-        ASSERT_NO_FATAL_FAILURE(ExpectError(
-            reader.Open(path, {.maxTotalNameBytes = 5}), ZipErrc::LimitExceeded));
+        const auto limited = reader.Open(path, {.maxTotalNameBytes = 5});
+        ASSERT_NO_FATAL_FAILURE(ExpectError(limited, ZipErrc::LimitExceeded));
+        EXPECT_EQ(limited.error().entryName, "two");
+        EXPECT_EQ(limited.error().path, path);
         EXPECT_EQ(reader.ReadText("two").value(), "B");
     }
 
@@ -1013,7 +1213,7 @@ TEST(ZipReader, RejectsDamagedArchives)
         {rad::ZipCompression::Store});
     const auto deflated =
         MakeArchive(directory.path / "deflated.zip", {{"a.txt", text}, {"b.txt", "intact"}});
-    const auto readFirst = [](const Bytes& archive) -> rad::Result<std::string>
+    const auto readFirst = [](const Bytes& archive) -> rad::ZipResult<std::string>
     {
         rad::ZipReader reader;
         if (auto opened = reader.OpenMemory(archive); !opened)
@@ -1066,6 +1266,21 @@ TEST(ZipReader, RejectsDamagedArchives)
         archive = deflated;
         archive[EntryData(archive, 0) + 40] ^= std::byte{0x10};
         EXPECT_FALSE(readFirst(archive));
+    }
+
+    // An impossible later size must fail before the first file is replaced.
+    {
+        auto archive = stored;
+        SetField(archive, CentralHeader(archive, 1) + CentralUncompressedSize, 4, 7);
+        rad::ZipReader reader;
+        ASSERT_TRUE(reader.OpenMemory(archive));
+        const auto output = directory.path / "out";
+        ASSERT_NO_FATAL_FAILURE(WriteFile(output / "a.txt", "original"));
+        const auto result = reader.ExtractAll(output, {.overwrite = true});
+        ASSERT_NO_FATAL_FAILURE(ExpectError(result, ZipErrc::InvalidArchive));
+        EXPECT_EQ(result.error().entryName, "b.txt");
+        EXPECT_EQ(ReadFile(output / "a.txt"), "original");
+        EXPECT_FALSE(std::filesystem::exists(output / "b.txt"));
     }
 
     // Declared sizes that disagree with the data, in either direction.
@@ -1423,6 +1638,16 @@ TEST(ZipReader, ExtractAllLenientOptions)
                                                       {"out/link", "some/target"},
                                                       {"out/xx.txt", "payload"}}));
         EXPECT_FALSE(std::filesystem::is_symlink(destination / "link"));
+    }
+
+    // Report the original entry name alongside the sanitized output path.
+    {
+        ASSERT_TRUE(std::filesystem::remove(destination / "first.txt"));
+        const auto result = reader.ExtractAll(
+            destination, {.extractSymlinksAsFiles = true, .sanitizeEntryNames = true});
+        ASSERT_NO_FATAL_FAILURE(ExpectError(result, std::errc::file_exists));
+        EXPECT_EQ(result.error().entryName, "../xx.txt");
+        EXPECT_EQ(result.error().path, destination / "xx.txt");
     }
 }
 

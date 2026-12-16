@@ -21,8 +21,12 @@ See [README.md](README.md) for project goals and features.
 
 - Follow [.clang-format](.clang-format): Allman braces, four-space indentation, 100-column limit.
   Preserve include order; do not sort includes.
-- Use PascalCase types/functions, `m_` members, `#pragma once`, `[[nodiscard]]` on non-void
+- Use PascalCase types/functions, `#pragma once`, `[[nodiscard]]` on non-void
   returners, and closing namespace/class comments.
+- Use `struct` for plain data with public fields and no `m_` prefix. Prefer aggregate
+  initialization and free functions. Defaulted special members and comparisons are allowed.
+- Use `class` for types with custom member functions or invariants to enforce. Keep data
+  members private by default and prefix them with `m_`.
 - Name variables for what they represent. Avoid shortening names if it obscures their meaning.
 - Keep compiler flags and platform defines centralized in [CMakeLists.txt](CMakeLists.txt) and
   [radCompileOptions.cmake](cmake/radCompileOptions.cmake); do not add per-file workarounds.
