@@ -30,6 +30,8 @@ public:
 
     // The file may be at any position. size is its current length; pass 0 for a new file.
     void Attach(File file, std::uint64_t size) noexcept;
+    // Transfer the validated file to the append stream without reopening its path.
+    [[nodiscard]] File DetachFile() noexcept;
     // Read-only. The bytes are not copied.
     void Attach(Span<const std::byte> memory) noexcept;
     // Flushes and closes an attached file, reporting a latched error first.

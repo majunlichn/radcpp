@@ -171,26 +171,36 @@ private:
     std::unique_ptr<Impl> m_impl;
 }; // class ZipReader
 
+enum class ZipWriteMode
+{
+    Update, // Keep existing entries, copying unchanged data without recompression.
+    Create, // Start from scratch, replacing any existing file on successful Close().
+    Append, // Add entries in place. Failure or abandonment can damage the archive.
+};
+
 struct ZipWriteOptions
 {
     ZipCompression compression = ZipCompression::Deflate;
-    int level = 6;          // Deflate effort from 1 (fastest) to 9 (smallest).
-    bool overwrite = false; // Start from scratch instead of keeping existing archive entries.
+    int level = 6; // Deflate effort from 1 (fastest) to 9 (smallest).
 };
 
-// Creates or updates a ZIP archive, switching to Zip64 where sizes require it. The archive is
-// written to a temporary file next to the destination and replaces it only when Close()
+// Creates or updates a ZIP archive, switching to Zip64 where sizes require it. Update and
+// Create use a temporary file next to the destination and replace it only when Close()
 // succeeds, so a failed or abandoned writer leaves the destination untouched. Replacement
 // follows File::WriteBytes: at most 0600 on POSIX, and no crash durability guarantee.
 //
+// Append writes directly over the existing central directory without copying old payloads.
+// Only Add* is supported; Write* and Remove report operation_not_supported. Once writing
+// starts, failure or abandoning the writer before a successful Close() can corrupt the ZIP.
+//
 // The first failed modification invalidates the archive: later modifications and Close() return the
-// same error and nothing is committed. Move-only; concurrent use is not supported.
+// same error. Move-only; concurrent use is not supported.
 // Operations on a closed writer report bad_file_descriptor.
 class ZipWriter
 {
 public:
     ZipWriter() noexcept;
-    // Discards the archive unless Close() was called.
+    // Discards pending work without finalizing the archive. Cannot undo in-place writes.
     ~ZipWriter() noexcept;
 
     ZipWriter(const ZipWriter&) = delete;
@@ -199,16 +209,16 @@ public:
     ZipWriter(ZipWriter&& other) noexcept;
     ZipWriter& operator=(ZipWriter&& other) noexcept;
 
-    // Creates a missing archive. Unless overwrite is set, an existing archive must have
-    // unique, writer-compatible names and supported entries. Unchanged entries are copied
-    // after new entries without recompression or CRC verification. Closing an unmodified
-    // existing archive leaves it untouched. The parent directory must exist.
-    // An unsupported level or destination reports
+    // All modes create a missing archive. Update and Append require unique, writer-compatible
+    // names and supported entries. Update copies unchanged entries after new ones without
+    // CRC verification; Append keeps existing entries first. Neither rewrites an unmodified
+    // existing archive. The parent directory must exist. An invalid mode, level or path reports
     // invalid_argument, and an existing directory is_a_directory. On failure the writer
     // keeps its current archive; on success an unfinished one is discarded.
     [[nodiscard]] Result<void> Open(
-        const FilePath& path, const ZipWriteOptions& options = {}) noexcept;
-    // Finishes the archive and replaces the destination. Always leaves the writer closed.
+        const FilePath& path, ZipWriteMode mode = ZipWriteMode::Update,
+        const ZipWriteOptions& options = {}) noexcept;
+    // Finishes the archive. Always leaves the writer closed.
     [[nodiscard]] Result<void> Close() noexcept;
     [[nodiscard]] bool IsOpen() const noexcept;
     // Includes pending changes, but not implicit parent directories. A trailing '/' matches
@@ -258,7 +268,7 @@ private:
 }; // class ZipWriter
 
 // Creates an archive from a directory's contents, or from one file stored under its name.
-// Always replaces the entire archive regardless of options.overwrite.
+// Always uses ZipWriteMode::Create.
 [[nodiscard]] Result<void> CreateZip(
     const FilePath& archive, const FilePath& source, const ZipWriteOptions& options = {}) noexcept;
 // Opens an archive and extracts it with ZipReader::ExtractAll.

@@ -293,6 +293,7 @@ struct ZipReader::Impl
         }
     }
 
+    [[nodiscard]] Result<void> LoadFile(const FilePath& path, FileAccess access);
     [[nodiscard]] Result<void> Load();
     void AppendEntry(const mz_zip_file& info);
     [[nodiscard]] Result<std::size_t> Locate(const ZipEntry& entry) const noexcept;
@@ -318,6 +319,22 @@ struct ZipReader::Impl
     boost::unordered_flat_map<std::string_view, std::size_t, StringHash, std::equal_to<>> m_index;
     std::vector<std::byte> m_buffer;
 }; // struct ZipReader::Impl
+
+Result<void> ZipReader::Impl::LoadFile(const FilePath& path, FileAccess access)
+{
+    File file;
+    if (auto opened = file.Open(path, access); !opened)
+    {
+        return opened;
+    }
+    const auto size = file.Size();
+    if (!size)
+    {
+        return Failure(size.error());
+    }
+    m_stream.Attach(std::move(file), size.value());
+    return Load();
+}
 
 Result<void> ZipReader::Impl::Load()
 {
@@ -780,19 +797,8 @@ Result<void> ZipReader::Open(const FilePath& path) noexcept
     return Guarded(
         [&]() -> Result<void>
         {
-            File file;
-            if (auto opened = file.Open(path, FileAccess::Read); !opened)
-            {
-                return opened;
-            }
-            const auto size = file.Size();
-            if (!size)
-            {
-                return Failure(size.error());
-            }
             auto impl = std::make_unique<Impl>();
-            impl->m_stream.Attach(std::move(file), size.value());
-            if (auto loaded = impl->Load(); !loaded)
+            if (auto loaded = impl->LoadFile(path, FileAccess::Read); !loaded)
             {
                 return loaded;
             }
@@ -1027,6 +1033,8 @@ struct ZipWriter::Impl
     void Discard() noexcept;
     [[nodiscard]] Result<void> LoadOriginal();
     [[nodiscard]] Result<void> OpenOutput(const FilePath& destination);
+    [[nodiscard]] Result<void> OpenAppend();
+    [[nodiscard]] Result<void> OpenStream(std::int32_t flags);
     [[nodiscard]] Result<void> FinishOutput();
     [[nodiscard]] Result<void> CopyEntries(ZipReader& reader, bool original);
     [[nodiscard]] Result<void> CopyEntry(ZipReader::Impl& source, const ZipEntry& entry);
@@ -1046,6 +1054,20 @@ struct ZipWriter::Impl
             m_error = result.error();
         }
         return result;
+    }
+
+    template <typename Operation>
+    [[nodiscard]] Result<void> RunEdit(Operation&& operation) noexcept
+    {
+        return Run(
+            [&]() -> Result<void>
+            {
+                if (m_mode == ZipWriteMode::Append)
+                {
+                    return Failure(std::errc::operation_not_supported);
+                }
+                return operation();
+            });
     }
 
     [[nodiscard]] static Result<void> ValidateName(std::string_view name) noexcept;
@@ -1073,6 +1095,7 @@ struct ZipWriter::Impl
     void* m_zipHandle = nullptr;
     FilePath m_destination;
     FilePath m_temporary; // Empty once committed or removed.
+    ZipWriteMode m_mode = ZipWriteMode::Update;
     ZipWriteOptions m_options;
     std::error_code m_error;
     boost::unordered_flat_map<std::string, Name, StringHash, std::equal_to<>> m_names;
@@ -1103,7 +1126,9 @@ void ZipWriter::Impl::Discard() noexcept
 
 Result<void> ZipWriter::Impl::LoadOriginal()
 {
-    if (auto opened = m_original.Open(m_destination); !opened)
+    const auto access = m_mode == ZipWriteMode::Append ? FileAccess::ReadWrite : FileAccess::Read;
+    m_original.m_impl = std::make_unique<ZipReader::Impl>();
+    if (auto opened = m_original.m_impl->LoadFile(m_destination, access); !opened)
     {
         return opened;
     }
@@ -1145,6 +1170,44 @@ Result<void> ZipWriter::Impl::OpenOutput(const FilePath& destination)
     }
     m_temporary = temporary.value().Path();
     m_stream.Attach(std::move(temporary.value()), 0);
+    return OpenStream(MZ_OPEN_MODE_WRITE);
+}
+
+Result<void> ZipWriter::Impl::OpenAppend()
+{
+    // minizip-ng copies the existing directory into a 32-bit memory stream. Bound
+    // the whole tail before opening it and check that only entry records were copied.
+    auto& original = *m_original.m_impl;
+    const auto size = original.m_stream.Size();
+    const auto start =
+        original.m_records.empty()
+            ? 0
+            : static_cast<std::uint64_t>(original.m_records.front().directoryPosition);
+    if (size - start > MaximumCentralDirectorySize)
+    {
+        return Failure(make_error_code(ZipErrc::LimitExceeded));
+    }
+    if (!original.m_records.empty())
+    {
+        m_centralDirectorySize = original.m_stream.Position() - start;
+    }
+    m_stream.Attach(original.m_stream.DetachFile(), size);
+    m_original.Close();
+    if (auto opened = OpenStream(MZ_OPEN_MODE_READWRITE | MZ_OPEN_MODE_APPEND); !opened)
+    {
+        return opened;
+    }
+    void* directory = nullptr;
+    if (mz_zip_get_cd_mem_stream(m_zipHandle, &directory) != MZ_OK ||
+        mz_stream_tell(directory) != static_cast<std::int64_t>(m_centralDirectorySize))
+    {
+        return Failure(make_error_code(ZipErrc::InvalidArchive));
+    }
+    return Success();
+}
+
+Result<void> ZipWriter::Impl::OpenStream(std::int32_t flags)
+{
     m_zipHandle = mz_zip_create();
     if (m_zipHandle == nullptr)
     {
@@ -1152,8 +1215,8 @@ Result<void> ZipWriter::Impl::OpenOutput(const FilePath& destination)
     }
     mz_zip_set_data_descriptor(m_zipHandle, 0);
     mz_zip_set_version_madeby(m_zipHandle, VersionMadeBy);
-    const auto status = mz_zip_open(m_zipHandle, m_stream.Handle(), MZ_OPEN_MODE_WRITE);
-    if (status != MZ_OK)
+    const auto status = mz_zip_open(m_zipHandle, m_stream.Handle(), flags);
+    if (status != MZ_OK || m_stream.Error())
     {
         return Failure(WriteError(m_stream, status));
     }
@@ -1280,6 +1343,23 @@ Result<void> ZipWriter::Impl::Commit()
     if (m_error)
     {
         return Failure(m_error);
+    }
+    if (m_mode == ZipWriteMode::Append && m_temporary.empty())
+    {
+        if (!m_changed)
+        {
+            return Success();
+        }
+        if (auto finished = FinishOutput(); !finished)
+        {
+            return finished;
+        }
+        // Do not leave a stale end record if the original archive had trailing data.
+        if (m_stream.Position() < m_stream.Size())
+        {
+            std::filesystem::resize_file(m_destination, m_stream.Position());
+        }
+        return Success();
     }
     if (m_original.IsOpen() && !m_changed)
     {
@@ -1635,7 +1715,7 @@ bool ZipWriter::Impl::IsOwnArchive(const FilePath& path) const
         return false;
     }
     std::error_code error;
-    return std::filesystem::equivalent(path, m_temporary, error) ||
+    return (!m_temporary.empty() && std::filesystem::equivalent(path, m_temporary, error)) ||
            std::filesystem::equivalent(path, m_destination, error);
 }
 
@@ -1747,7 +1827,8 @@ ZipWriter::~ZipWriter() noexcept = default;
 ZipWriter::ZipWriter(ZipWriter&& other) noexcept = default;
 ZipWriter& ZipWriter::operator=(ZipWriter&& other) noexcept = default;
 
-Result<void> ZipWriter::Open(const FilePath& path, const ZipWriteOptions& options) noexcept
+Result<void> ZipWriter::Open(
+    const FilePath& path, ZipWriteMode mode, const ZipWriteOptions& options) noexcept
 {
     return Guarded(
         [&]() -> Result<void>
@@ -1755,7 +1836,9 @@ Result<void> ZipWriter::Open(const FilePath& path, const ZipWriteOptions& option
             const bool validOptions = (options.compression == ZipCompression::Store ||
                                        options.compression == ZipCompression::Deflate) &&
                                       options.level >= 1 && options.level <= 9;
-            if (!validOptions || !IsValidPath(path) || !path.has_filename())
+            const bool validMode = mode == ZipWriteMode::Update || mode == ZipWriteMode::Create ||
+                                   mode == ZipWriteMode::Append;
+            if (!validMode || !validOptions || !IsValidPath(path) || !path.has_filename())
             {
                 return Failure(std::errc::invalid_argument);
             }
@@ -1786,15 +1869,20 @@ Result<void> ZipWriter::Open(const FilePath& path, const ZipWriteOptions& option
 
             auto impl = std::make_unique<Impl>();
             impl->m_destination = std::move(destination);
+            impl->m_mode = mode;
             impl->m_options = options;
-            if (!options.overwrite && status.type() == FileType::regular)
+            const bool existing = status.type() == FileType::regular;
+            if (mode != ZipWriteMode::Create && existing)
             {
                 if (auto loaded = impl->LoadOriginal(); !loaded)
                 {
                     return loaded;
                 }
             }
-            if (auto opened = impl->OpenOutput(impl->m_destination); !opened)
+            const auto opened = mode == ZipWriteMode::Append && existing
+                                    ? impl->OpenAppend()
+                                    : impl->OpenOutput(impl->m_destination);
+            if (!opened)
             {
                 return opened;
             }
@@ -1888,7 +1976,7 @@ Result<void> ZipWriter::WriteBytes(
     {
         return Failure(std::errc::bad_file_descriptor);
     }
-    return m_impl->Run([&] { return m_impl->AddBytes(entryName, content, true); });
+    return m_impl->RunEdit([&] { return m_impl->AddBytes(entryName, content, true); });
 }
 
 Result<void> ZipWriter::WriteText(std::string_view entryName, std::string_view content) noexcept
@@ -1902,7 +1990,7 @@ Result<void> ZipWriter::WriteFile(std::string_view entryName, const FilePath& so
     {
         return Failure(std::errc::bad_file_descriptor);
     }
-    return m_impl->Run([&] { return m_impl->AddFile(entryName, source, true); });
+    return m_impl->RunEdit([&] { return m_impl->AddFile(entryName, source, true); });
 }
 
 Result<void> ZipWriter::WriteDirectory(
@@ -1912,7 +2000,7 @@ Result<void> ZipWriter::WriteDirectory(
     {
         return Failure(std::errc::bad_file_descriptor);
     }
-    return m_impl->Run([&] { return m_impl->AddDirectory(entryPrefix, source, true); });
+    return m_impl->RunEdit([&] { return m_impl->AddDirectory(entryPrefix, source, true); });
 }
 
 Result<void> ZipWriter::Remove(std::string_view entryName) noexcept
@@ -1921,7 +2009,7 @@ Result<void> ZipWriter::Remove(std::string_view entryName) noexcept
     {
         return Failure(std::errc::bad_file_descriptor);
     }
-    return m_impl->Run([&] { return m_impl->Remove(entryName); });
+    return m_impl->RunEdit([&] { return m_impl->Remove(entryName); });
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1942,9 +2030,7 @@ Result<void> CreateZip(
                     error ? error : std::make_error_code(std::errc::no_such_file_or_directory));
             }
             ZipWriter writer;
-            auto createOptions = options;
-            createOptions.overwrite = true;
-            if (auto opened = writer.Open(archive, createOptions); !opened)
+            if (auto opened = writer.Open(archive, ZipWriteMode::Create, options); !opened)
             {
                 return opened;
             }

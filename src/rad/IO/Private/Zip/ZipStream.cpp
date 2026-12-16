@@ -38,6 +38,13 @@ void ZipStream::Attach(File file, std::uint64_t size) noexcept
     m_filePosition.reset();
 }
 
+File ZipStream::DetachFile() noexcept
+{
+    m_filePosition.reset();
+    m_position = m_size = 0;
+    return std::move(m_file);
+}
+
 void ZipStream::Attach(Span<const std::byte> memory) noexcept
 {
     static_cast<void>(m_file.Close());
