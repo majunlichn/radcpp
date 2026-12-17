@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <ranges>
 #include <set>
@@ -106,6 +107,57 @@ TEST(String, Split)
     EXPECT_EQ(
         rad::StrSplit(";alpha,,gamma;", ",;", true), (std::vector<std::string>{"alpha", "gamma"}));
     EXPECT_EQ(rad::StrSplit("alpha", ""), (std::vector<std::string>{"alpha"}));
+}
+
+TEST(String, SliceView)
+{
+    // Clip extreme indices without overflowing, including on an empty view.
+    constexpr auto minIndex = std::numeric_limits<std::ptrdiff_t>::min();
+    static_assert(rad::StrSliceView("abc", minIndex) == "abc");
+    static_assert(rad::StrSliceView("abc", 0, minIndex).empty());
+    static_assert(rad::StrSliceView({}, -1).empty());
+    static_assert(rad::StrSliceView("abc", 3, 1).empty());
+    static_assert(rad::StrSliceView("abc", 4).empty());
+
+    // The slice aliases the original bytes, including embedded NULs.
+    const std::string str{"ab\0cd", 5};
+    const auto slice = rad::StrSliceView(str, 1, -1);
+    EXPECT_EQ(slice.data(), str.data() + 1);
+    EXPECT_EQ(slice, (std::string_view{"b\0c", 3}));
+    EXPECT_EQ(rad::StrSliceView(str, -2), "cd");
+}
+
+TEST(String, Count)
+{
+    static_assert(noexcept(rad::StrCount("alpha", 'a')));
+    static_assert(noexcept(rad::StrCount("alpha", "a")));
+
+    EXPECT_EQ(rad::StrCount("", 'a'), 0);
+    EXPECT_EQ(rad::StrCount("abracadabra", 'a'), 5);
+    EXPECT_EQ(rad::StrCount("abracadabra", 'z'), 0);
+    EXPECT_EQ(rad::StrCount("alpha", ""), 6);
+    EXPECT_EQ(rad::StrCount("", "a"), 0);
+    EXPECT_EQ(rad::StrCount("", ""), 1);
+    EXPECT_EQ(rad::StrCount("abracadabra", "bra"), 2);
+    EXPECT_EQ(rad::StrCount("abracadabra", "missing"), 0);
+    EXPECT_EQ(rad::StrCount("aaaaa", "aa"), 2);
+
+    EXPECT_EQ(rad::StrCount("abracadabra", 'a', 2), 4);
+    EXPECT_EQ(rad::StrCount("abracadabra", 'a', 2, 7), 2);
+    EXPECT_EQ(rad::StrCount("abracadabra", "bra", 1, 7), 1);
+    EXPECT_EQ(rad::StrCount("abcabc", "bc", -5, -1), 1);
+    EXPECT_EQ(rad::StrCount("abc", 'a', -20, 20), 1);
+    EXPECT_EQ(rad::StrCount("abc", 'a', 3, 0), 0);
+    EXPECT_EQ(rad::StrCount("abc", "", 1, 2), 2);
+    EXPECT_EQ(rad::StrCount("abc", "", 1, 1), 1);
+    EXPECT_EQ(rad::StrCount("abc", "", 2, 1), 0);
+    EXPECT_EQ(rad::StrCount("abc", "", 3), 1);
+    EXPECT_EQ(rad::StrCount("abc", "", 4), 0);
+    EXPECT_EQ(rad::StrCount("abc", "", -8, -9), 1);
+
+    const std::string_view embeddedNulls{"a\0b\0a", 5};
+    EXPECT_EQ(rad::StrCount(embeddedNulls, '\0'), 2);
+    EXPECT_EQ(rad::StrCount(embeddedNulls, std::string_view{"\0", 1}), 2);
 }
 
 TEST(String, ReplaceAll)

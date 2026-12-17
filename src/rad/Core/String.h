@@ -1,5 +1,6 @@
 #pragma once
 
+#include <rad/Core/Range.h>
 #include <rad/Core/Span.h>
 
 #include <algorithm>
@@ -7,6 +8,7 @@
 #include <format>
 #include <functional>
 #include <iterator>
+#include <limits>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -80,6 +82,26 @@ enum class HexCase
 
 [[nodiscard]] std::vector<std::string> StrSplit(
     std::string_view value, std::string_view delimiters, bool skipEmpty = false);
+
+// Borrows str[start:end] in bytes. Negative indices count from the end; bounds are clipped.
+// The source storage must outlive the view.
+[[nodiscard]] constexpr std::string_view StrSliceView(
+    std::string_view str, std::ptrdiff_t start = 0,
+    std::ptrdiff_t end = std::numeric_limits<std::ptrdiff_t>::max()) noexcept
+{
+    const auto count = detail::NormalizeSlice(std::ssize(str), start, end, 1);
+    return str.substr(static_cast<std::size_t>(start), static_cast<std::size_t>(count));
+}
+
+// Counts non-overlapping matches in the same byte range as StrSliceView. An empty sub
+// matches every boundary unless start is past the string or the range is reversed.
+[[nodiscard]] std::size_t StrCount(
+    std::string_view str, char ch, std::ptrdiff_t start = 0,
+    std::ptrdiff_t end = std::numeric_limits<std::ptrdiff_t>::max()) noexcept;
+[[nodiscard]] std::size_t StrCount(
+    std::string_view str, std::string_view sub, std::ptrdiff_t start = 0,
+    std::ptrdiff_t end = std::numeric_limits<std::ptrdiff_t>::max()) noexcept;
+
 [[nodiscard]] std::string StrReplaceAll(
     std::string_view value, std::string_view search, std::string_view replacement);
 [[nodiscard]] bool StrEqual(std::string_view lhs, std::string_view rhs) noexcept;

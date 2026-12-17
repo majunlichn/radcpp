@@ -71,6 +71,36 @@ std::vector<std::string> StrSplit(
     return parts;
 }
 
+std::size_t StrCount(
+    std::string_view str, char ch, std::ptrdiff_t start, std::ptrdiff_t end) noexcept
+{
+    return static_cast<std::size_t>(std::ranges::count(StrSliceView(str, start, end), ch));
+}
+
+std::size_t StrCount(
+    std::string_view str, std::string_view sub, std::ptrdiff_t start, std::ptrdiff_t end) noexcept
+{
+    if (sub.empty())
+    {
+        if (start > std::ssize(str))
+        {
+            return 0;
+        }
+        const auto count = detail::NormalizeSlice(std::ssize(str), start, end, 1);
+        return start > end ? 0 : static_cast<std::size_t>(count) + 1;
+    }
+
+    str = StrSliceView(str, start, end);
+    std::size_t count = 0;
+    for (auto position = str.find(sub); position != std::string_view::npos;
+         position = str.find(sub))
+    {
+        ++count;
+        str.remove_prefix(position + sub.size());
+    }
+    return count;
+}
+
 std::string StrReplaceAll(
     std::string_view value, std::string_view search, std::string_view replacement)
 {
