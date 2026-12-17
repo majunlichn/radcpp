@@ -59,3 +59,5 @@ See [README.md](README.md) for project goals and features.
 ## Commit messages
 
 - List the main changes in the commit message body as an unordered list (`-` bullets).
+- For AI-assisted commits, use `Assisted-by: <agent or model name>`. Do not add
+  `Co-authored-by` trailers with generated session IDs or email addresses.
