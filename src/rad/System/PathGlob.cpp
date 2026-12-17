@@ -284,6 +284,7 @@ void AddState(
 [[nodiscard]] Result<bool> IsTraversableDirectory(
     const std::filesystem::directory_entry& entry, bool followDirectoryLinks)
 {
+    std::error_code error;
 #if defined(RAD_OS_WINDOWS)
     if (!followDirectoryLinks)
     {
@@ -296,7 +297,6 @@ void AddState(
                FILE_ATTRIBUTE_DIRECTORY;
     }
 #else
-    std::error_code error;
     const auto linkStatus = entry.symlink_status(error);
     if (error)
     {
@@ -308,7 +308,6 @@ void AddState(
     }
 #endif
 
-    std::error_code error;
     const auto status = entry.status(error);
     if (error == std::errc::no_such_file_or_directory)
     {
